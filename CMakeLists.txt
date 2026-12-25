@@ -12,8 +12,15 @@ set(GAME_SRCDIR				"${CMAKE_SOURCE_DIR}/src")
 set(CMAKE_CXX_STANDARD		20)
 set(CMAKE_C_STANDARD		17)
 
-set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum OS X deployment version")  # Sync with LSMinimumSystemVersion in SDL3.framework's Info.plist
-set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Target macOS architectures")
+if(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
+	set(GAME_TVOS			TRUE)
+	set(CMAKE_OSX_DEPLOYMENT_TARGET "17.0" CACHE STRING "Minimum tvOS deployment version")
+	set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target tvOS architectures")
+else()
+	set(GAME_TVOS			FALSE)
+	set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum OS X deployment version")  # Sync with LSMinimumSystemVersion in SDL3.framework's Info.plist
+	set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Target macOS architectures")
+endif()
 
 project(${GAME_TARGET}
 	VERSION ${GAME_VERSION}
@@ -23,6 +30,17 @@ option(BUILD_SDL_FROM_SOURCE "Build SDL from source" OFF)
 option(SDL_STATIC "Static link SDL" OFF)
 
 option(RENDERER_SDLGPU "Render with SDL_GPU (Metal) instead of OpenGL" OFF)
+
+if(GAME_TVOS)
+	enable_language(OBJC)
+
+	# There's no OpenGL on tvOS
+	set(RENDERER_SDLGPU ON CACHE BOOL "Render with SDL_GPU (Metal) instead of OpenGL" FORCE)
+
+	# To sign the app with your own Apple account, pass your team ID and a bundle ID that you control
+	set(TVOS_DEVELOPMENT_TEAM "" CACHE STRING "Apple developer team ID")
+	set(TVOS_BUNDLE_IDENTIFIER "${GAME_IDENTIFIER}" CACHE STRING "Bundle ID of the tvOS app")
+endif()
 
 if(RENDERER_SDLGPU AND NOT APPLE)
 	message(FATAL_ERROR "The SDL_GPU renderer only has Metal shaders. Turn off RENDERER_SDLGPU to use OpenGL.")
@@ -49,6 +67,8 @@ if(MSVC)
 	add_compile_definitions(UNICODE _UNICODE)
 
 	set_property(DIRECTORY ${CMAKE_SOURCE_DIR} PROPERTY VS_STARTUP_PROJECT ${GAME_TARGET})
+elseif(GAME_TVOS)
+	# The SDL3::SDL3 target sets the framework search path
 elseif(APPLE)
 	# Let the game (and Pomme) find header files within extern/SDL3.framework
 	set(CMAKE_XCODE_ATTRIBUTE_FRAMEWORK_SEARCH_PATHS extern)
@@ -65,6 +85,28 @@ add_compile_definitions(POMME_CASE_SENSITIVE_FSSPEC=1)
 #------------------------------------------------------------------------------
 # FIND SDL
 #------------------------------------------------------------------------------
+
+if(GAME_TVOS)
+	# The CMake config file in SDL's tvOS framework expects the directory layout of a macOS framework,
+	# so it can't find its own files. Define the targets here. (The config file won't redefine them.)
+	set(TVOS_SDL3_FRAMEWORK "${CMAKE_SOURCE_DIR}/extern/SDL3-tvOS/SDL3.framework" CACHE PATH "Path to SDL3.framework for tvOS")
+	if(NOT EXISTS "${TVOS_SDL3_FRAMEWORK}/SDL3")
+		message(FATAL_ERROR "Couldn't find ${TVOS_SDL3_FRAMEWORK}. Run: python3 build.py --dependencies")
+	endif()
+
+	get_filename_component(_sdl3_parent "${TVOS_SDL3_FRAMEWORK}" DIRECTORY)
+	add_library(SDL3::Headers INTERFACE IMPORTED GLOBAL)
+	set_target_properties(SDL3::Headers PROPERTIES INTERFACE_COMPILE_OPTIONS "SHELL:-F \"${_sdl3_parent}\"")
+	add_library(SDL3::SDL3-shared SHARED IMPORTED GLOBAL)
+	set_target_properties(SDL3::SDL3-shared PROPERTIES
+		FRAMEWORK TRUE
+		IMPORTED_LOCATION "${TVOS_SDL3_FRAMEWORK}/SDL3"
+		INTERFACE_LINK_LIBRARIES "SDL3::Headers")
+	add_library(SDL3::SDL3 ALIAS SDL3::SDL3-shared)
+	unset(_sdl3_parent)
+
+	set(SDL3_DIR "${TVOS_SDL3_FRAMEWORK}/CMake")
+endif()
 
 # If SDL3_DIR wasn't specified, discover if the user put some prebuilt SDL3
 # package in the 'extern' directory
@@ -129,6 +171,16 @@ if(WIN32)
 	# Windows resource file
 	configure_file(${CMAKE_SOURCE_DIR}/packaging/win32.rc.in ${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.exe.rc)
 	list(APPEND GAME_SOURCES ${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.exe.rc)
+elseif(GAME_TVOS)
+	# Objective-C code to work with UIKit
+	set(TVOS_OBJC_SOURCES ${GAME_SRCDIR}/System/SceneTVOS.m)
+	set_source_files_properties(${TVOS_OBJC_SOURCES} PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+
+	# App icon and Top Shelf image
+	set(TVOS_ASSETS ${CMAKE_SOURCE_DIR}/packaging/tvos/Assets.xcassets)
+	set_source_files_properties(${TVOS_ASSETS} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+
+	list(APPEND GAME_SOURCES ${TVOS_OBJC_SOURCES} ${TVOS_ASSETS})
 elseif(APPLE)
 	list(APPEND GAME_SOURCES ${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.icns)
 	set_source_files_properties(${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.icns PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
@@ -231,8 +283,10 @@ if(NOT RENDERER_SDLGPU)
 	target_link_libraries(${GAME_TARGET} PRIVATE OpenGL::GL)
 endif()
 
-# Add required frameworks for KillMacMouseAcceleration
-if(APPLE)
+if(GAME_TVOS)
+	target_link_libraries(${GAME_TARGET} PRIVATE "-framework Foundation" "-framework UIKit")
+elseif(APPLE)
+	# Add required frameworks for KillMacMouseAcceleration
 	target_link_libraries(${GAME_TARGET} PRIVATE "-framework Foundation" "-framework IOKit")
 endif()
 
@@ -240,6 +294,31 @@ endif()
 # PLATFORM-SPECIFIC PROPERTIES
 #------------------------------------------------------------------------------
 
+if(GAME_TVOS)
+	set_target_properties(${GAME_TARGET} PROPERTIES
+		MACOSX_BUNDLE						TRUE
+		MACOSX_BUNDLE_INFO_PLIST			"${CMAKE_SOURCE_DIR}/packaging/tvos/Info.plist.in"
+		MACOSX_BUNDLE_EXECUTABLE_NAME		${GAME_TARGET}
+		MACOSX_BUNDLE_BUNDLE_NAME			${GAME_FULL_NAME}
+		MACOSX_BUNDLE_SHORT_VERSION_STRING	${GAME_VERSION}
+		MACOSX_BUNDLE_BUNDLE_VERSION		${GAME_VERSION}
+		MACOSX_BUNDLE_COPYRIGHT				${GAME_COPYRIGHT}
+		MACOSX_BUNDLE_GUI_IDENTIFIER		${TVOS_BUNDLE_IDENTIFIER}
+
+		XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER	${TVOS_BUNDLE_IDENTIFIER}
+		XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY		"3"			# Apple TV
+		XCODE_ATTRIBUTE_ASSETCATALOG_COMPILER_APPICON_NAME "App Icon & Top Shelf Image"
+
+		XCODE_ATTRIBUTE_CODE_SIGN_STYLE				"Automatic"
+		XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY			"Apple Development"
+		XCODE_ATTRIBUTE_DEVELOPMENT_TEAM			"${TVOS_DEVELOPMENT_TEAM}"
+
+		XCODE_ATTRIBUTE_LD_RUNPATH_SEARCH_PATHS			"@executable_path/Frameworks"
+		XCODE_EMBED_FRAMEWORKS							"${TVOS_SDL3_FRAMEWORK}"
+		XCODE_EMBED_FRAMEWORKS_CODE_SIGN_ON_COPY		"YES"
+		XCODE_EMBED_FRAMEWORKS_REMOVE_HEADERS_ON_COPY	"YES"
+	)
+else()
 set_target_properties(${GAME_TARGET} PROPERTIES
 	#--------------------------------------------------------------------------
 	# MSVC/WIN32
@@ -291,12 +370,13 @@ set_target_properties(${GAME_TARGET} PROPERTIES
 	XCODE_ATTRIBUTE_CODE_SIGN_INJECT_BASE_ENTITLEMENTS "NO"
 	XCODE_ATTRIBUTE_OTHER_CODE_SIGN_FLAGS			"--options=runtime --timestamp"
 )
+endif()
 
 #------------------------------------------------------------------------------
 # POST-BUILD (COPY ASSETS, ETC.)
 #------------------------------------------------------------------------------
 
-if(APPLE)
+if(APPLE AND NOT GAME_TVOS)
 	set(GAME_DATA_TARGET_LOCATION "$<TARGET_FILE_DIR:${GAME_TARGET}>/../Resources")
 else()
 	set(GAME_DATA_TARGET_LOCATION "$<TARGET_FILE_DIR:${GAME_TARGET}>/Data")
@@ -305,7 +385,7 @@ endif()
 add_custom_command(TARGET ${GAME_TARGET} POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy_directory "${GAME_DATADIR}" "${GAME_DATA_TARGET_LOCATION}")
 
-if(APPLE)
+if(APPLE AND NOT GAME_TVOS)
 	set(INFO_PLIST "${GAME_DATA_TARGET_LOCATION}/../Info.plist")
 
 	add_custom_command(TARGET ${GAME_TARGET} POST_BUILD

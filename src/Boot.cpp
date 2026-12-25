@@ -5,9 +5,17 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#if __APPLE__
+#include <TargetConditionals.h>
+#endif
+
 #include "Pomme.h"
 #include "PommeInit.h"
 #include "PommeFiles.h"
+
+#if TARGET_OS_TV
+#include "scene_tvos.h"
+#endif
 
 extern "C"
 {
@@ -30,7 +38,7 @@ static fs::path FindGameData(const char* executablePath)
 
 	int attemptNum = 0;
 
-#if !(__APPLE__)
+#if !(TARGET_OS_OSX)
 	attemptNum++;		// skip macOS special case #0
 #endif
 
@@ -155,6 +163,13 @@ retryVideo:
 			throw std::runtime_error("Couldn't create SDL window.");
 		}
 	}
+
+#if TARGET_OS_TV
+	if (!AttachWindowToScene(gSDLWindow))
+	{
+		throw std::runtime_error("Couldn't show the window.");
+	}
+#endif
 
 	// Find path to game data folder
 	fs::path dataPath = FindGameData(executablePath);

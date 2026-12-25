@@ -323,7 +323,11 @@ class MacProject(Project):
         sdl3_framework = "SDL3.xcframework/macos-arm64_x86_64/SDL3.framework"
         sdl3_framework_target_path = f"{libs_dir}/SDL3.framework"
 
+        sdl3_tvos_framework = "SDL3.xcframework/tvos-arm64/SDL3.framework"
+        sdl3_tvos_framework_target_path = f"{libs_dir}/SDL3-tvOS/SDL3.framework"
+
         rmtree_if_exists(sdl3_framework_target_path)
+        rmtree_if_exists(sdl3_tvos_framework_target_path)
 
         sdl_dmg_path = get_package(f"https://libsdl.org/release/SDL3-{sdl_ver}.dmg")
 
@@ -331,6 +335,7 @@ class MacProject(Project):
         with tempfile.TemporaryDirectory() as mount_point:
             call(["hdiutil", "attach", sdl_dmg_path, "-mountpoint", mount_point, "-quiet"])
             shutil.copytree(f"{mount_point}/{sdl3_framework}", sdl3_framework_target_path, symlinks=True)
+            shutil.copytree(f"{mount_point}/{sdl3_tvos_framework}", sdl3_tvos_framework_target_path, symlinks=True)
             call(["hdiutil", "detach", mount_point, "-quiet"])
 
         if "CODE_SIGN_IDENTITY" in os.environ:

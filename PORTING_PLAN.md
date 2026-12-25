@@ -110,11 +110,17 @@ Measured on an M2 at 3840x2410: every level runs at about 60 fps, and the GPU ne
 
 ### 4. Bring up the tvOS app
 
-- [ ] Build SDL3 for tvOS (`-DCMAKE_SYSTEM_NAME=tvOS`) and link it statically
-- [ ] Add a tvOS branch to `CMakeLists.txt`: arm64 only, no OpenGL, no IOKit, no `mainmenu.nib`
-- [ ] Limit `InputMacLinearMouse.c` to macOS; it currently compiles for any Apple platform
-- [ ] Copy `Data` (65 MB) into the app beside the executable, where `Boot.cpp` already looks
-- [ ] Add layered app icons and a Top Shelf image
+- [x] Add SDL3 for tvOS
+  - Changed from the original plan: the app embeds the ready-made tvOS framework from SDL’s disk image instead of a static library built from source. `python3 build.py --dependencies` puts it in `extern/SDL3-tvOS/`.
+- [x] Add a tvOS branch to `CMakeLists.txt`: arm64 only, no OpenGL, no IOKit, no `mainmenu.nib`
+- [x] Limit `InputMacLinearMouse.c` to macOS
+- [x] Copy `Data` (65 MB) into the app beside the executable, where `Boot.cpp` already looks
+- [x] Add layered app icons and a Top Shelf image
+  - In `packaging/tvos/Assets.xcassets`, made from the original icon and the title screen.
+- [x] Put SDL’s window in a scene
+  - tvOS 27 stops apps built with its SDK that don’t use UIKit scenes, and SDL 3.2.8 doesn’t. `src/System/SceneTVOS.m` handles it.
+- [ ] Launch it on the Apple TV and check the title screen
+  - The app is installed but hasn’t been launched there yet. In the Simulator (tvOS 26.5 and 27.2), it starts and finds its data, then stops with a message because SDL_GPU doesn’t run there.
 
 **Done when:** the title screen appears on a real Apple TV.
 

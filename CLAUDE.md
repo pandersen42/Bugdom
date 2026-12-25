@@ -8,7 +8,8 @@ Read `PORTING_PLAN.md` before starting, work one phase at a time, and tick off t
 - Keep the OpenGL renderer working behind a CMake switch until SDL_GPU matches it.
 - Prove the renderer on macOS before any tvOS work.
 - Game controller required. Saves go in NSUserDefaults on tvOS.
-- SDL_GPU does not support the tvOS Simulator; test on a real device.
+- SDL_GPU does not support the tvOS Simulator; test on a real device. The Simulator can still check that the app starts and finds its data.
+- On tvOS, embed SDL's ready-made framework instead of building SDL from source.
 
 ## Build
 - macOS, first build (plain `python3 build.py` fails because Xcode 27.3 rejects the default macOS 10.13 target):
@@ -17,6 +18,7 @@ Read `PORTING_PLAN.md` before starting, work one phase at a time, and tick off t
   3. `cmake --build build --config RelWithDebInfo`
 - macOS, later builds: step 3 only. Don't rerun plain `build.py`; it wipes `build`.
 - SDL_GPU renderer: configure a second folder with `cmake --fresh -G Xcode -S . -B build-gpu -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DRENDERER_SDLGPU=ON`, then `cmake --build build-gpu --config RelWithDebInfo`. Without the option, the build uses OpenGL.
+- tvOS: `cmake --fresh -G Xcode -S . -B build-tvos -DCMAKE_SYSTEM_NAME=tvOS -DTVOS_DEVELOPMENT_TEAM=<team ID> -DTVOS_BUNDLE_IDENTIFIER=<bundle ID>`, then `cmake --build build-tvos --config RelWithDebInfo`. Needs `extern/SDL3-tvOS` from `python3 build.py --dependencies`.
 - After adding a source file, rerun the `cmake --fresh` step; the automatic reconfigure fails on `SDL3.framework`.
 - Clone with `--recurse-submodules`; `extern/Pomme` is a submodule.
 
