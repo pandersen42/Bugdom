@@ -1,0 +1,153 @@
+# Bugdom on Apple TV: porting plan
+
+December 25, 2026
+
+## Recommended approach
+
+Replace Bugdom’s OpenGL renderer with one built on SDL_GPU, prove it on the Mac, then move it to Apple TV. SDL_GPU is SDL3’s own graphics layer and runs on Metal, so one renderer serves both.
+
+- **The graphics work is contained.** Nearly all OpenGL sits behind one 1,182-line file, `src/QD3D/Renderer.c`, in a codebase of about 55,600 lines.
+- **OpenGL ES is the weaker route.** SDL 3.2.8, the version Bugdom builds against, switches OpenGL ES off for tvOS in its CMake build.
+- **You need a real Apple TV with an A9 chip or newer.** That means any Apple TV 4K. SDL_GPU doesn’t support the tvOS Simulator or the older Apple TV HD (A8).
+- **A game controller is required.** The Siri Remote has too few buttons.
+
+## What changes and what stays
+
+The game code (levels, enemies, physics, animation, terrain, sound) stays unchanged. Four layers under it change:
+
+| Layer | Change | Sits on |
+| --- | --- | --- |
+| Renderer | Same `Render_` calls, new body | SDL_GPU on Metal |
+| Input and menus | Controller only, drawn menu cursor | SDL gamepad |
+| Saves | Five small files | NSUserDefaults |
+| App shell | CMake target, assets, pause on suspend | SDL on UIKit |
+
+### Where the OpenGL lives
+
+This map is from the current `master` commit, `7d7ad99`.
+
+| File | What it does | Action |
+| --- | --- | --- |
+| `src/QD3D/Renderer.c` | Draw queue, render state, textures, fog, 2D mode | Rewrite the body, keep the function names |
+| `src/QD3D/QD3D_Support.c` | One or two directional lights, frame swap, image textures, one debug line | Pass lights to the new renderer; delete the debug line |
+| `src/QD3D/Camera.c` | Loads camera matrices, repositions lights | Hand matrices to the renderer |
+| `src/Terrain/Terrain.c`, `src/Screens/Infobar.c` | Pass OpenGL pixel formats when loading textures | Swap for a small format enum |
+| `src/Terrain/SplineItems.c`, `src/System/Objects.c` | Debug lines only | Compile out |
+| `src/System/SDLMaintenance.c` | Debug text and wireframe toggle | Compile out |
+| `src/Boot.cpp` | Requests an OpenGL 2.0 window | Create a plain window and a GPU device |
+
+All six `glBegin` blocks are debug drawing, so none of the old immediate-mode code needs porting.
+
+## Key decisions
+
+### Renderer: SDL_GPU
+
+| Option | For | Against |
+| --- | --- | --- |
+| **SDL_GPU (chosen)** | Plain C, already part of SDL3, same code on Mac and Apple TV | Needs shaders; no tvOS Simulator |
+| Raw Metal | Full control, best Xcode tooling | Apple-only; mixes Objective-C into a C codebase |
+| OpenGL ES | Closest to the existing code | Off in SDL’s tvOS CMake build; deprecated by Apple |
+
+The [Nanosaur 2 fork](https://github.com/colemancda/Nanosaur2) also uses SDL_GPU, so its renderer and its `docs/metal-renderer-plan.md` are useful references. It is written in Swift, and its Apple build files and renderer plan don’t mention tvOS.
+
+The new renderer has to reproduce these fixed-function features in shaders:
+
+- One or two directional lights plus ambient, calculated per vertex
+- Linear distance fog
+- Alpha test at 0.4999
+- Vertex colours and whole-mesh tint
+- Normal and additive blending
+- A depth-only pass for transparent meshes
+
+### Input: controller only
+
+SDL reports the Siri Remote as one directional pad and three buttons. Bugdom needs movement plus five actions: jump, kick, morph, buddy attack and pause. The existing gamepad bindings already cover all of these.
+
+### Saves: NSUserDefaults, no iCloud
+
+Apple allows [500 KB of persistent local storage](https://developer.apple.com/library/archive/documentation/General/Conceptual/AppleTV_PG/) through NSUserDefaults. Bugdom writes five small files (preferences, high scores and three save slots), which total under 1 KB. iCloud sync can wait.
+
+## Phases
+
+Phases 1 to 3 happen entirely on the Mac, where you can compare against the original renderer. Phase 3 is the largest.
+
+### 1. Baseline on the Mac
+
+- [x] Fork the repo, clone it with submodules and build with `python3 build.py`
+  - Xcode 27.3 rejects the default macOS 10.13 target. Run `python3 build.py --dependencies`, configure with `cmake --fresh -G Xcode -S . -B build -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0`, then run `python3 build.py --build`.
+- [x] Capture reference screenshots of every level, the menus and the bonus screen
+  - Saved in `reference/opengl/`, with capture notes in its `README.md`.
+- [ ] Play one full level with the controller you plan to use
+
+**Done when:** the unmodified game runs and the reference set is saved.
+
+### 2. Isolate OpenGL
+
+- [ ] Replace `GLuint` and `GLenum` in shared headers with the game’s own types
+- [ ] Route the direct light and matrix calls in `QD3D_Support.c` and `Camera.c` through new `Render_` functions
+- [ ] Compile out the debug lines and wireframe mode
+
+**Done when:** only `Renderer.c` and window setup mention OpenGL, and screenshots match the reference set.
+
+### 3. Write the SDL_GPU renderer
+
+- [ ] Add it as a second file behind a CMake switch, keeping OpenGL for comparison
+- [ ] Get a clear screen, then the title screen, then one textured level
+- [ ] Convert all textures to 32-bit RGBA on load; the originals include 16-bit and 24-bit formats
+- [ ] Add lighting, fog, alpha test, blending and the transparent depth pass
+- [ ] Copy each mesh’s vertex data when it is queued for upload, and upload once per frame
+- [ ] Build a small cache of pipelines for the blend, depth and culling combinations
+
+**Done when:** every level matches the reference screenshots at a steady 60 fps on the Mac.
+
+### 4. Bring up the tvOS app
+
+- [ ] Build SDL3 for tvOS (`-DCMAKE_SYSTEM_NAME=tvOS`) and link it statically
+- [ ] Add a tvOS branch to `CMakeLists.txt`: arm64 only, no OpenGL, no IOKit, no `mainmenu.nib`
+- [ ] Limit `InputMacLinearMouse.c` to macOS; it currently compiles for any Apple platform
+- [ ] Copy `Data` (65 MB) into the app beside the executable, where `Boot.cpp` already looks
+- [ ] Add layered app icons and a Top Shelf image
+
+**Done when:** the title screen appears on a real Apple TV.
+
+### 5. Adapt it to the living room
+
+- [ ] Store the five save files in NSUserDefaults
+- [ ] Draw a menu cursor, since tvOS has no system pointer, or switch the menus to directional selection
+- [ ] Pause and stop rendering when the app goes to the background
+- [ ] Remove the Quit option, windowed mode and display settings
+- [ ] Show a “connect a controller” screen when none is found, and pause if one disconnects
+- [ ] Keep the on-screen display inside the TV safe area
+
+**Done when:** you can start, save, quit to the Home Screen and resume with only a controller.
+
+### 6. Test and release
+
+- [ ] Play all levels from start to finish on the Apple TV
+- [ ] Check frame rate in the busiest levels at 1080p and 4K
+- [ ] Publish the source changes and offer the renderer upstream
+
+**Done when:** a full playthrough finishes without a crash or lost save.
+
+## Risks
+
+| Risk | Why it matters | Response |
+| --- | --- | --- |
+| Reflections drawn with the wrong texture coordinates | All reflective meshes share one buffer, `gEnvMapUVs`, that is overwritten for each mesh | Copy it for each mesh as it is processed |
+| Uploads during drawing | The game flushes its draw queue at least twice a frame, but SDL_GPU can’t upload inside a render pass | Record all draws, upload once, then render |
+| Image upside down or depth clipped | OpenGL and SDL_GPU use different depth ranges and viewport origins | Correct it in one projection function |
+| Saves disappear | tvOS can clear the cache folder that SDL offers for saves | Use NSUserDefaults from the first tvOS build |
+| Hard-to-debug tvOS failures | There is no Simulator support | Finish the renderer on the Mac first |
+
+## Licence and distribution
+
+The [Bugdom port](https://github.com/jorio/Bugdom) is licensed under CC BY-NC-SA 4.0. You can share a modified version non-commercially, with credit, under the same licence. This is a plain reading, not legal advice.
+
+- **Your own Apple TV:** a free Apple account works, but the app [expires after 7 days](https://developer.apple.com/support/compare-memberships/cn/) and must be reinstalled from Xcode. A paid developer membership avoids the weekly reinstall.
+- **Source on GitHub:** fine under the licence. Keep the original credits for Pangea Software, Toucan Studio (art), Mike Beckett (music) and Iliyas Jorio.
+- **App Store or TestFlight:** get written permission from Pangea first. Bugdom is a registered trademark, and Apple’s terms may conflict with the licence. Ask before phase 6, since a “no” changes how you release it.
+- **Controller rule:** Apple has let tvOS games [require a controller since 2016](https://gamedeveloper.com/production/siri-remote-support-no-longer-mandatory-as-apple-changes-tvos-dev-rules). Check the current App Review Guidelines before submitting.
+
+## Sources
+
+Code findings come from reading [Bugdom](https://github.com/jorio/Bugdom), [SDL 3.2.8](https://github.com/libsdl-org/SDL) and the [Nanosaur 2 fork](https://github.com/colemancda/Nanosaur2). Nothing has been built or run yet.
