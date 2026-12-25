@@ -172,7 +172,7 @@ typedef struct
 	TQ3MetaFile			*associated3DMF;				// associated 3DMF file
 
 	long				numTextures;
-	GLuint				*textureNames;
+	RendererTextureName				*textureNames;
 }SkeletonDefType;
 
 
@@ -285,7 +285,7 @@ struct ObjNode
 
 	int						NumMeshes;
 	TQ3TriMeshData*			MeshList[MAX_DECOMPOSED_TRIMESHES];
-	bool					OwnsMeshTexture[MAX_DECOMPOSED_TRIMESHES];		// if true, DeleteObject will call glDeleteTextures on the corresponding mesh's texture (if any)
+	bool					OwnsMeshTexture[MAX_DECOMPOSED_TRIMESHES];		// if true, DeleteObject will call Render_DeleteTextures on the corresponding mesh's texture (if any)
 	bool					OwnsMeshMemory[MAX_DECOMPOSED_TRIMESHES];		// if true, DeleteObject will call Q3TriMeshData_Dispose on the corresponding mesh
 	RenderModifiers			RenderModifiers;
 

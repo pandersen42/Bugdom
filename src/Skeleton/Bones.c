@@ -55,7 +55,7 @@ void LoadBonesReferenceModel(const FSSpec	*inSpec, SkeletonDefType *skeleton)
 	GAME_ASSERT(!skeleton->textureNames);
 
 	skeleton->numTextures = skeleton->associated3DMF->numTextures;
-	skeleton->textureNames = (GLuint*) NewPtrClear(skeleton->numTextures * sizeof(GLuint));
+	skeleton->textureNames = (RendererTextureName*) NewPtrClear(skeleton->numTextures * sizeof(RendererTextureName));
 
 	// We want to force clamp texture UVs on all skeleton models to avoid seams at the edges of
 	// alpha-tested textures. The only exception, which requires repeated texture UVs, is RootSwing.

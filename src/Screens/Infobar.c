@@ -156,7 +156,7 @@ static TQ3TriMeshData*	gInfobarTopMesh = nil;
 static TQ3TriMeshData*	gInfobarBottomMesh = nil;
 
 static uint32_t*	gInfobarTexture = nil;
-static GLuint		gInfobarTextureName = 0;
+static RendererTextureName		gInfobarTextureName = 0;
 static Rect			gInfobarTextureDirtyRect;
 static Boolean		gInfobarTextureIsDirty = true;
 
@@ -228,7 +228,7 @@ void DisposeInfobarTexture(void)
 
 	if (gInfobarTextureName)
 	{
-		glDeleteTextures(1, &gInfobarTextureName);
+		Render_DeleteTextures(1, &gInfobarTextureName);
 		gInfobarTextureName = 0;
 	}
 
@@ -275,15 +275,13 @@ void InitInfobar(void)
 			/* CREATE TEXTURE */
 
 	gInfobarTextureName = Render_LoadTexture(
-			GL_RGB,
+			kRendererTextureFormat_RGB,
 			1024,
 			128,
-			GL_RGBA,
-			GL_UNSIGNED_BYTE,
+			kRendererPixelFormat_RGBA8,
 			gInfobarTexture,
 			kRendererTextureFlags_ClampBoth
 	);
-	CHECK_GL_ERROR();
 
 			/* CREATE TOP MESH */
 
@@ -1279,8 +1277,7 @@ void SubmitInfobarOverlay(void)
 				gInfobarTextureDirtyRect.top,
 				gInfobarTextureDirtyRect.right - gInfobarTextureDirtyRect.left,
 				gInfobarTextureDirtyRect.bottom - gInfobarTextureDirtyRect.top,
-				GL_RGBA,
-				GL_UNSIGNED_BYTE,
+				kRendererPixelFormat_RGBA8,
 				GetInfobarTextureOffset(gInfobarTextureDirtyRect.left, gInfobarTextureDirtyRect.top),
 				INFOBAR_TEXTURE_WIDTH);
 

@@ -84,17 +84,17 @@ static TQ3TriMeshData	*gLiquidMeshPtrs[MAX_LIQUID_MESHES];
 static int				gFreeLiquidMeshes[MAX_LIQUID_MESHES];
 static int				gNumActiveLiquidMeshes = 0;
 
-static GLuint			gLiquidShaders[NUM_LIQUID_TYPES];
+static RendererTextureName	gLiquidShaders[NUM_LIQUID_TYPES];
 static TQ3Param2D		gLiquidUVOffsets[NUM_LIQUID_TYPES];
 static TQ3Param2D		gWaterUVOffset2;		// extra uv offsets for second plane of non-tesselated water
 
 /****************** HELPER: DELETE TEXTURE **********************/
 
-static void DeleteTexture(GLuint* textureName)
+static void DeleteTexture(RendererTextureName* textureName)
 {
 	if (*textureName)
 	{
-		glDeleteTextures(1, textureName);
+		Render_DeleteTextures(1, textureName);
 		*textureName = 0;
 	}
 }

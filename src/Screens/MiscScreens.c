@@ -103,7 +103,7 @@ int curState = kPauseChoice_Resume;
 
 			/* PRELOAD TEXTURES */
 
-	GLuint textures[NUM_PAUSE_TEXTURES];
+	RendererTextureName textures[NUM_PAUSE_TEXTURES];
 	int loadFlags = kRendererTextureFlags_ClampBoth;
 #if OSXPPC
 	loadFlags |= kRendererTextureFlags_ForcePOT;
@@ -250,7 +250,7 @@ int curState = kPauseChoice_Resume;
 
 			/* FREE MESH/TEXTURES */
 
-	glDeleteTextures(NUM_PAUSE_TEXTURES, textures);
+	Render_DeleteTextures(NUM_PAUSE_TEXTURES, textures);
 	Q3TriMeshData_Dispose(gPauseQuad);
 	gPauseQuad = nil;
 

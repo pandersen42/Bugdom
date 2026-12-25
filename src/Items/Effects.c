@@ -65,7 +65,7 @@ static bool					gParticleGroupsInitialized = false;
 Pool*						gParticleGroupPool = NULL;
 static int32_t				gParticleGroupMagicAllocator = 0;
 
-static GLuint				gParticleTextureNames[NUM_PARTICLE_TEXTURES];
+static RendererTextureName	gParticleTextureNames[NUM_PARTICLE_TEXTURES];
 static bool					gParticleTexturesLoaded = false;
 
 static float	gGravitoidDistBuffer[MAX_PARTICLES][MAX_PARTICLES];
@@ -252,7 +252,7 @@ void DeleteAllParticleGroups(void)
 	{
 		for (int i = 0; i < NUM_PARTICLE_TEXTURES; i++)
 		{
-			glDeleteTextures(1, &gParticleTextureNames[i]);
+			Render_DeleteTextures(1, &gParticleTextureNames[i]);
 			gParticleTextureNames[i] = 0;
 		}
 		gParticleTexturesLoaded = false;

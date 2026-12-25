@@ -43,7 +43,7 @@ bool DoLevelSelect(void)
 	SetupUIStuff(kUIBackground_White);
 	QD3D_CalcFramesPerSecond();
 
-	GLuint levelScreenshots[NUM_LEVELS];
+	RendererTextureName levelScreenshots[NUM_LEVELS];
 	for (int i = 0; i < NUM_LEVELS; i++)
 	{
 		levelScreenshots[i] = QD3D_LoadTextureFile(
@@ -99,7 +99,7 @@ bool DoLevelSelect(void)
 
 	CleanupUIStuff();
 
-	glDeleteTextures(NUM_LEVELS, levelScreenshots);
+	Render_DeleteTextures(NUM_LEVELS, levelScreenshots);
 
 	return proceed;
 }

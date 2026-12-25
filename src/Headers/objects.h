@@ -77,4 +77,6 @@ ObjNode	*AttachGlowShadowToObject(ObjNode *theNode, float scaleX, float scaleZ, 
 extern	void StopObjectStreamEffect(ObjNode *theNode);
 extern	void KeepOldCollisionBoxes(ObjNode *theNode);
 
+#if RENDERER_DEBUG_DRAW
 void DrawCollisionBoxes(const ObjNode* theNode);
+#endif

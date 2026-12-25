@@ -17,7 +17,7 @@ typedef struct
 	float xadv;
 } AtlasGlyph;
 
-static GLuint gFontTexture = 0;
+static RendererTextureName gFontTexture = 0;
 static float gLineHeight = 0;
 static AtlasGlyph gAtlasGlyphs[MAX_CODEPOINTS];
 
@@ -261,7 +261,7 @@ void TextMesh_Shutdown(void)
 
 	if (gFontTexture)
 	{
-		glDeleteTextures(1, &gFontTexture);
+		Render_DeleteTextures(1, &gFontTexture);
 		gFontTexture = 0;
 	}
 }

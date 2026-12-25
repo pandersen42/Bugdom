@@ -159,7 +159,7 @@ static void MakeAboutScreenObjects(int slideNumber)
 		{
 			TextMesh_Create(&tmd, "Gamepad Controls");
 
-			GLuint diagramTexture = QD3D_LoadTextureFile(3500, kRendererTextureFlags_ClampBoth | kRendererTextureFlags_SolidBlackIsAlpha);
+			RendererTextureName diagramTexture = QD3D_LoadTextureFile(3500, kRendererTextureFlags_ClampBoth | kRendererTextureFlags_SolidBlackIsAlpha);
 
 			float y = -10;
 

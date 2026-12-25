@@ -53,7 +53,7 @@ FenceDefType	*gFenceList = nil;
 static Boolean					gIsFenceVisible[MAX_FENCES];
 static TQ3TriMeshData*			gFenceTriMeshDataPtrs[MAX_FENCES];
 static RenderModifiers			gFenceRenderMods[MAX_FENCES];
-static GLuint					gFenceTypeTextures[NUM_FENCE_SHADERS];
+static RendererTextureName		gFenceTypeTextures[NUM_FENCE_SHADERS];
 
 
 static Boolean gFenceOnThisLevel[NUM_LEVEL_TYPES][NUM_FENCE_SHADERS] =
@@ -139,7 +139,7 @@ void DisposeFences(void)
 	{
 		if (gFenceTypeTextures[i])
 		{
-			glDeleteTextures(1, &gFenceTypeTextures[i]);
+			Render_DeleteTextures(1, &gFenceTypeTextures[i]);
 			gFenceTypeTextures[i] = 0;
 		}
 	}

@@ -92,11 +92,13 @@ extern	void QD3D_DrawScene(QD3DSetupOutputType *setupInfo, void (*drawRoutine)(c
 extern	void QD3D_UpdateCameraFrom(QD3DSetupOutputType *setupInfo, TQ3Point3D *from);
 extern	void QD3D_MoveCameraFromTo(QD3DSetupOutputType *setupInfo, TQ3Vector3D *moveVector, TQ3Vector3D *lookAtVector);
 extern	void	QD3D_CalcFramesPerSecond(void);
-GLuint QD3D_LoadTextureFile(int textureRezID, int flags);
+RendererTextureName QD3D_LoadTextureFile(int textureRezID, int flags);
 void QD3D_NewViewDef(QD3DSetupInputType *viewDef);
 
+#if RENDERER_DEBUG_DRAW
 void ShowNormal(TQ3Point3D *where, TQ3Vector3D *normal);
 void DrawNormal(void);
+#endif
 
 void QD3D_UpdateDebugTextMesh(const char* text);
 void QD3D_DrawDebugTextMesh(void);

@@ -582,10 +582,10 @@ void DeleteObject(ObjNode	*theNode)
 
 	for (int i = 0; i < theNode->NumMeshes; i++)
 	{
-		// If the node has ownership of this mesh's OpenGL texture name, delete it
+		// If the node has ownership of this mesh's texture name, delete it
 		if (theNode->MeshList[i]->glTextureName && theNode->OwnsMeshTexture[i])
 		{
-			glDeleteTextures(1, &theNode->MeshList[i]->glTextureName);
+			Render_DeleteTextures(1, &theNode->MeshList[i]->glTextureName);
 			theNode->MeshList[i]->glTextureName = 0;
 		}
 
@@ -893,6 +893,8 @@ void MakeObjectTransparent(ObjNode *theNode, float transPercent)
 #pragma mark -
 
 
+#if RENDERER_DEBUG_DRAW
+
 /************************ DRAW COLLISION BOXES ****************************/
 
 void DrawCollisionBoxes(const ObjNode* theNode)
@@ -915,38 +917,16 @@ float			left,right,top,bottom,front,back;
 		front 	= c[i].front;
 		back 	= c[i].back;
 
+		const TQ3Point3D top4[4]	= { {left,top,back},    {left,top,front},    {right,top,front},    {right,top,back} };
+		const TQ3Point3D bottom4[4]	= { {left,bottom,back}, {left,bottom,front}, {right,bottom,front}, {right,bottom,back} };
 
-			/* DRAW TOP */
-
-		glBegin(GL_LINE_STRIP);
-		glVertex3f(left,		top,		back);
-		glVertex3f(left,		top,		front);
-		glVertex3f(right,		top,		front);
-		glVertex3f(right,		top,		back);
-		glVertex3f(left,		top,		back);
-		glEnd();
-
-			/* DRAW BOTTOM */
-
-		glBegin(GL_LINE_STRIP);
-		glVertex3f(left,		bottom,		back);
-		glVertex3f(left,		bottom,		front);
-		glVertex3f(right,		bottom,		front);
-		glVertex3f(right,		bottom,		back);
-		glVertex3f(left,		bottom,		back);
-		glEnd();
-
-			/* DRAW LEFT & RIGHT */
-
-		glBegin(GL_LINES);
-		glVertex3f(left,		top,		back);
-		glVertex3f(left,		bottom,		back);
-		glVertex3f(left,		top,		front);
-		glVertex3f(left,		bottom,		front);
-		glVertex3f(right,		top,		back);
-		glVertex3f(right,		bottom,		back);
-		glVertex3f(right,		top,		front);
-		glVertex3f(right,		bottom,		front);
-		glEnd();
+		for (int j = 0; j < 4; j++)
+		{
+			Render_DrawDebugLine(top4[j], top4[(j+1) % 4]);			// top
+			Render_DrawDebugLine(bottom4[j], bottom4[(j+1) % 4]);	// bottom
+			Render_DrawDebugLine(top4[j], bottom4[j]);				// left & right
+		}
 	}
 }
+
+#endif

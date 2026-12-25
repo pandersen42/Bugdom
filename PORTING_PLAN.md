@@ -83,9 +83,12 @@ Phases 1 to 3 happen entirely on the Mac, where you can compare against the orig
 
 ### 2. Isolate OpenGL
 
-- [ ] Replace `GLuint` and `GLenum` in shared headers with the game’s own types
-- [ ] Route the direct light and matrix calls in `QD3D_Support.c` and `Camera.c` through new `Render_` functions
-- [ ] Compile out the debug lines and wireframe mode
+- [x] Replace `GLuint` and `GLenum` in shared headers with the game’s own types
+  - `renderer.h` defines `RendererTextureName`, `RendererTextureFormat`, and `RendererPixelFormat`; `Renderer.c` maps them to OpenGL.
+- [x] Route the direct light and matrix calls in `QD3D_Support.c` and `Camera.c` through new `Render_` functions
+  - `Render_SetAmbientLight`, `Render_SetFillLights`, and `Render_SetCameraMatrices`. Light directions may not be unit length, so the SDL_GPU shader must normalize them.
+- [x] Compile out the debug lines and wireframe mode
+  - Off by default; build with `RENDERER_DEBUG_DRAW=1` to get them back. `F8` still shows the stats and the untextured view.
 
 **Done when:** only `Renderer.c` and window setup mention OpenGL, and screenshots match the reference set.
 

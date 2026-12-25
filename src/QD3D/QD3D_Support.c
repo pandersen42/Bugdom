@@ -11,7 +11,6 @@
 /****************************/
 
 #include "game.h"
-#include <SDL3/SDL_opengl.h>
 
 
 /****************************/
@@ -45,8 +44,10 @@ float	gFramesPerSecondFrac = 1.0f/MIN_FPS;
 
 		/* DEBUG STUFF */
 		
+#if RENDERER_DEBUG_DRAW
 static TQ3Point3D		gNormalWhere;
 static TQ3Vector3D		gNormal;
+#endif
 
 static TQ3TriMeshData*	gDebugTextMesh = nil;
 static TQ3TriMeshData*	gPillarboxMesh = nil;
@@ -150,9 +151,9 @@ QD3DSetupOutputType	*outputPtr;
 
 
 
-				/* SET UP OPENGL RENDERER PROPERTIES NOW THAT WE HAVE A CONTEXT */
+				/* SET UP RENDERER PROPERTIES NOW THAT WE HAVE A CONTEXT */
 
-	SDL_GL_SetSwapInterval(gGamePrefs.vsync);
+	Render_SetVSync(gGamePrefs.vsync);
 
 	CreateLights(&setupDefPtr->lights);
 
@@ -167,8 +168,6 @@ QD3DSetupOutputType	*outputPtr;
 				setupDefPtr->lights.fogEnd,
 				setupDefPtr->lights.useCustomFogColor ? setupDefPtr->lights.fogColor : setupDefPtr->view.clearColor);
 	}
-
-	CHECK_GL_ERROR();
 
 
 				/* INIT TEXT SYSTEM SO WE CAN DRAW TEXT ANYWHERE IN THE GAME */
@@ -219,53 +218,31 @@ static void CreateLights(QD3DLightDefType *lightDefPtr)
 
 	if (lightDefPtr->ambientBrightness != 0)						// see if ambient exists
 	{
-		GLfloat ambient[4] =
+		TQ3ColorRGB ambient =
 		{
 			lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.r,
 			lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.g,
 			lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.b,
-			1
 		};
-		glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
+		Render_SetAmbientLight(&ambient);
 	}
 
 			/**********************/
 			/* CREATE FILL LIGHTS */
 			/**********************/
 
+	TQ3ColorRGB colors[MAX_FILL_LIGHTS];
+
 	for (int i = 0; i < lightDefPtr->numFillLights; i++)
 	{
-		static GLfloat lightamb[4] = { 0.0, 0.0, 0.0, 1.0 };
-		GLfloat lightVec[4];
-		GLfloat	diffuse[4];
-
-					/* SET FILL DIRECTION */
-
 		Q3Vector3D_Normalize(&lightDefPtr->fillDirection[i], &lightDefPtr->fillDirection[i]);
-		lightVec[0] = -lightDefPtr->fillDirection[i].x;		// negate vector because OGL is stupid
-		lightVec[1] = -lightDefPtr->fillDirection[i].y;
-		lightVec[2] = -lightDefPtr->fillDirection[i].z;
-		lightVec[3] = 0;									// when w==0, this is a directional light, if 1 then point light
-		glLightfv(GL_LIGHT0+i, GL_POSITION, lightVec);
 
-					/* SET COLOR */
-
-		glLightfv(GL_LIGHT0+i, GL_AMBIENT, lightamb);
-
-		diffuse[0] = lightDefPtr->fillColor[i].r * lightDefPtr->fillBrightness[i];
-		diffuse[1] = lightDefPtr->fillColor[i].g * lightDefPtr->fillBrightness[i];
-		diffuse[2] = lightDefPtr->fillColor[i].b * lightDefPtr->fillBrightness[i];
-		diffuse[3] = 1;
-
-		glLightfv(GL_LIGHT0+i, GL_DIFFUSE, diffuse);
-
-		glEnable(GL_LIGHT0+i);								// enable the light
+		colors[i].r = lightDefPtr->fillColor[i].r * lightDefPtr->fillBrightness[i];
+		colors[i].g = lightDefPtr->fillColor[i].g * lightDefPtr->fillBrightness[i];
+		colors[i].b = lightDefPtr->fillColor[i].b * lightDefPtr->fillBrightness[i];
 	}
 
-	for (int i = lightDefPtr->numFillLights; i < MAX_FILL_LIGHTS; i++)
-	{
-		glDisable(GL_LIGHT0 + i);
-	}
+	Render_SetFillLights(lightDefPtr->numFillLights, lightDefPtr->fillDirection, colors);
 }
 
 
@@ -335,8 +312,6 @@ void QD3D_DrawScene(QD3DSetupOutputType *setupInfo, void (*drawRoutine)(const QD
 	}
 
 	Render_EndFrame();
-
-	SDL_GL_SwapWindow(gSDLWindow);
 }
 
 
@@ -389,15 +364,15 @@ void QD3D_MoveCameraFromTo(QD3DSetupOutputType *setupInfo, TQ3Vector3D *moveVect
 
 /**************** QD3D GET TEXTURE MAP ***********************/
 //
-// Loads a numbered TGA file inside :Data:Images:Textures as an OpenGL texture.
+// Loads a numbered TGA file inside :Data:Images:Textures as a GPU texture.
 //
 // INPUT: textureRezID = TGA file number to get.
 //			flags = see RendererTextureFlags
 //
-// OUTPUT: OpenGL texture name.
+// OUTPUT: texture name.
 //
 
-GLuint QD3D_LoadTextureFile(int textureRezID, int flags)
+RendererTextureName QD3D_LoadTextureFile(int textureRezID, int flags)
 {
 char					path[128];
 FSSpec					spec;
@@ -419,7 +394,7 @@ OSErr					err;
 
 			/* PRE-PROCESS IMAGE */
 
-	int internalFormat = GL_RGB;
+	RendererTextureFormat textureFormat = kRendererTextureFormat_RGB;
 
 	if (flags & kRendererTextureFlags_ForcePOT)
 	{
@@ -470,7 +445,7 @@ OSErr					err;
 		};
 		Q3Pixmap_ApplyEdgePadding(&pm);
 
-		internalFormat = GL_RGBA;
+		textureFormat = kRendererTextureFormat_RGBA;
 	}
 	else if (flags & kRendererTextureFlags_GrayscaleIsAlpha)
 	{
@@ -482,25 +457,24 @@ OSErr					err;
 			pixelData[p+1] = 255;
 			pixelData[p+2] = 255;
 		}
-		internalFormat = GL_RGBA;
+		textureFormat = kRendererTextureFormat_RGBA;
 	}
 	else if (flags & kRendererTextureFlags_KeepOriginalAlpha)
 	{
-		internalFormat = GL_RGBA;
+		textureFormat = kRendererTextureFormat_RGBA;
 	}
 	else
 	{
-		internalFormat = GL_RGB;
+		textureFormat = kRendererTextureFormat_RGB;
 	}
 
 			/* LOAD TEXTURE */
 
-	GLuint glTextureName = Render_LoadTexture(
-			internalFormat,
+	RendererTextureName glTextureName = Render_LoadTexture(
+			textureFormat,
 			header.width,
 			header.height,
-			GL_RGBA,
-			GL_UNSIGNED_BYTE,
+			kRendererPixelFormat_RGBA8,
 			pixelData,
 			flags);
 
@@ -585,6 +559,8 @@ void QD3D_CalcFramesPerSecond(void)
 
 #pragma mark -
 
+#if RENDERER_DEBUG_DRAW
+
 /********************* SHOW NORMAL **************************/
 
 void ShowNormal(TQ3Point3D *where, TQ3Vector3D *normal)
@@ -598,11 +574,16 @@ void ShowNormal(TQ3Point3D *where, TQ3Vector3D *normal)
 
 void DrawNormal(void)
 {
-	glBegin(GL_LINES);
-	glVertex3f(gNormalWhere.x, gNormalWhere.y, gNormalWhere.z);
-	glVertex3f(gNormalWhere.x + gNormal.x * 400.0f, gNormalWhere.y + gNormal.y * 400.0f, gNormalWhere.z + gNormal.z * 400.0f);
-	glEnd();
+	TQ3Point3D tip =
+	{
+		gNormalWhere.x + gNormal.x * 400.0f,
+		gNormalWhere.y + gNormal.y * 400.0f,
+		gNormalWhere.z + gNormal.z * 400.0f,
+	};
+	Render_DrawDebugLine(gNormalWhere, tip);
 }
+
+#endif
 
 /************ LAY OUT TEXT IN DEBUG TEXT MESH *****************/
 //

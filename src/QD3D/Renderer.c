@@ -12,6 +12,17 @@
 #include <SDL3/SDL_opengl.h>
 #include <QD3D.h>
 
+#if _DEBUG
+#define CHECK_GL_ERROR()												\
+	do {					 											\
+		GLenum err = glGetError();										\
+		if (err != GL_NO_ERROR)											\
+			DoFatalGLError(err, __func__, __LINE__);					\
+	} while(0)
+#else
+#define CHECK_GL_ERROR() do {} while(0)
+#endif
+
 
 #pragma mark -
 
@@ -60,8 +71,13 @@ static bool					gFrameStarted = false;
 
 static float				gBackupVertexColors[4*65536];
 
+#if _DEBUG
+static void DoFatalGLError(GLenum error, const char* function, int line);
+#endif
+
 static int DrawOrderComparator(void const* a_void, void const* b_void);
 
+static void Render_BindTexture(GLuint textureName);
 static void BeginDepthPass(const MeshQueueEntry* entry);
 static void BeginShadingPass(const MeshQueueEntry* entry);
 static void PrepareOpaqueShading(const MeshQueueEntry* entry);
@@ -130,6 +146,9 @@ static RendererState gState;
 float gGammaFadeFactor = 1.0f;
 
 static TQ3TriMeshData* gFullscreenQuad = nil;
+
+static int gNumFillLights = 0;
+static TQ3Vector3D gFillLightDirections[MAX_FILL_LIGHTS];
 
 #pragma mark -
 
@@ -219,7 +238,7 @@ static inline void SetColorMask(GLboolean enable)
 /****************************/
 
 #if _DEBUG
-void DoFatalGLError(GLenum error, const char* file, int line)
+static void DoFatalGLError(GLenum error, const char* file, int line)
 {
 	static char alertbuf[1024];
 	SDL_snprintf(alertbuf, sizeof(alertbuf), "OpenGL error 0x%x\nin %s:%d", error, file, line);
@@ -245,6 +264,19 @@ void Render_DeleteContext(void)
 		SDL_GL_DestroyContext(gGLContext);
 		gGLContext = NULL;
 	}
+}
+
+const char* Render_GetInfoString(void)
+{
+	static char infoString[256];
+	SDL_snprintf(infoString, sizeof(infoString), "OpenGL %s, %s",
+			(const char*) glGetString(GL_VERSION), (const char*) glGetString(GL_RENDERER));
+	return infoString;
+}
+
+void Render_SetVSync(bool enable)
+{
+	SDL_GL_SetSwapInterval(enable ? 1 : 0);
 }
 
 void Render_SetDefaultModifiers(RenderModifiers* dest)
@@ -339,7 +371,98 @@ void Render_DisableFog(void)
 
 #pragma mark -
 
-void Render_BindTexture(GLuint textureName)
+void Render_SetAmbientLight(const TQ3ColorRGB* color)
+{
+	GLfloat ambient[4] = { color->r, color->g, color->b, 1 };
+	glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
+	CHECK_GL_ERROR();
+}
+
+void Render_SetFillLights(int numLights, const TQ3Vector3D* directions, const TQ3ColorRGB* colors)
+{
+	GAME_ASSERT(numLights >= 0 && numLights <= MAX_FILL_LIGHTS);
+
+	gNumFillLights = numLights;
+
+	for (int i = 0; i < numLights; i++)
+	{
+		static const GLfloat lightAmbient[4] = { 0, 0, 0, 1 };
+		GLfloat diffuse[4] = { colors[i].r, colors[i].g, colors[i].b, 1 };
+
+		// OpenGL transforms light directions by the modelview matrix that is current when they are set.
+		// So, hold on to them until Render_SetCameraMatrices.
+		gFillLightDirections[i] = directions[i];
+
+		glLightfv(GL_LIGHT0+i, GL_AMBIENT, lightAmbient);
+		glLightfv(GL_LIGHT0+i, GL_DIFFUSE, diffuse);
+		glEnable(GL_LIGHT0+i);
+	}
+
+	for (int i = numLights; i < MAX_FILL_LIGHTS; i++)
+	{
+		glDisable(GL_LIGHT0+i);
+	}
+
+	CHECK_GL_ERROR();
+}
+
+void Render_SetCameraMatrices(const TQ3Matrix4x4* viewToFrustum, const TQ3Matrix4x4* worldToView)
+{
+	glMatrixMode(GL_PROJECTION);
+	glLoadMatrixf(&viewToFrustum->value[0][0]);
+
+	glMatrixMode(GL_MODELVIEW);
+	glLoadMatrixf(&worldToView->value[0][0]);
+
+	// Update light directions now that the modelview matrix is up to date
+	for (int i = 0; i < gNumFillLights; i++)
+	{
+		GLfloat lightVec[4] =
+		{
+			-gFillLightDirections[i].x,			// negate vector because OpenGL wants the direction towards the light
+			-gFillLightDirections[i].y,
+			-gFillLightDirections[i].z,
+			0,									// when w==0, this is a directional light, if 1 then point light
+		};
+		glLightfv(GL_LIGHT0+i, GL_POSITION, lightVec);
+	}
+
+	CHECK_GL_ERROR();
+}
+
+#pragma mark -
+
+static void GetGLPixelFormat(RendererPixelFormat pixelFormat, GLenum* outFormat, GLenum* outType)
+{
+	switch (pixelFormat)
+	{
+		case kRendererPixelFormat_RGBA8:
+			*outFormat = GL_RGBA;
+			*outType = GL_UNSIGNED_BYTE;
+			break;
+
+		case kRendererPixelFormat_BGR8:
+			*outFormat = GL_BGR;
+			*outType = GL_UNSIGNED_BYTE;
+			break;
+
+		case kRendererPixelFormat_ARGB8888:
+			*outFormat = GL_BGRA;
+			*outType = GL_UNSIGNED_INT_8_8_8_8_REV;
+			break;
+
+		case kRendererPixelFormat_ARGB1555:
+			*outFormat = GL_BGRA;
+			*outType = GL_UNSIGNED_SHORT_1_5_5_5_REV;
+			break;
+
+		default:
+			DoFatalAlert("Unsupported renderer pixel format");
+			break;
+	}
+}
+
+static void Render_BindTexture(GLuint textureName)
 {
 	if (gState.boundTexture != textureName)
 	{
@@ -348,18 +471,20 @@ void Render_BindTexture(GLuint textureName)
 	}
 }
 
-GLuint Render_LoadTexture(
-		GLenum internalFormat,
+RendererTextureName Render_LoadTexture(
+		RendererTextureFormat textureFormat,
 		int width,
 		int height,
-		GLenum bufferFormat,
-		GLenum bufferType,
-		const GLvoid* pixels,
+		RendererPixelFormat pixelFormat,
+		const void* pixels,
 		RendererTextureFlags flags)
 {
 	GAME_ASSERT(gGLContext);
 
 	GLuint textureName;
+	GLenum bufferFormat = 0;
+	GLenum bufferType = 0;
+	GetGLPixelFormat(pixelFormat, &bufferFormat, &bufferType);
 
 	glGenTextures(1, &textureName);
 	CHECK_GL_ERROR();
@@ -379,7 +504,7 @@ GLuint Render_LoadTexture(
 	glTexImage2D(
 			GL_TEXTURE_2D,
 			0,						// mipmap level
-			internalFormat,			// format in OpenGL
+			textureFormat == kRendererTextureFormat_RGBA ? GL_RGBA : GL_RGB,	// format in OpenGL
 			width,					// width in pixels
 			height,					// height in pixels
 			0,						// border
@@ -392,25 +517,27 @@ GLuint Render_LoadTexture(
 }
 
 void Render_UpdateTexture(
-		GLuint textureName,
+		RendererTextureName textureName,
 		int x,
 		int y,
 		int width,
 		int height,
-		GLenum bufferFormat,
-		GLenum bufferType,
-		const GLvoid* pixels,
-		int rowBytesInInput)
+		RendererPixelFormat pixelFormat,
+		const void* pixels,
+		int rowLengthInPixels)
 {
 	GLint pUnpackRowLength = 0;
+	GLenum bufferFormat = 0;
+	GLenum bufferType = 0;
+	GetGLPixelFormat(pixelFormat, &bufferFormat, &bufferType);
 
 	Render_BindTexture(textureName);
 
-	// Set unpack row length (if valid rowbytes input given)
-	if (rowBytesInInput > 0)
+	// Set unpack row length (if valid row length given)
+	if (rowLengthInPixels > 0)
 	{
 		glGetIntegerv(GL_UNPACK_ROW_LENGTH, &pUnpackRowLength);
-		glPixelStorei(GL_UNPACK_ROW_LENGTH, rowBytesInInput);
+		glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLengthInPixels);
 	}
 
 	glTexSubImage2D(
@@ -426,13 +553,25 @@ void Render_UpdateTexture(
 	CHECK_GL_ERROR();
 
 	// Restore unpack row length
-	if (rowBytesInInput > 0)
+	if (rowLengthInPixels > 0)
 	{
 		glPixelStorei(GL_UNPACK_ROW_LENGTH, pUnpackRowLength);
 	}
 }
 
-void Render_Load3DMFTextures(TQ3MetaFile* metaFile, GLuint* outTextureNames, bool forceClampUVs)
+void Render_DeleteTextures(int numTextures, const RendererTextureName* textureNames)
+{
+	glDeleteTextures(numTextures, textureNames);
+
+	// OpenGL unbinds a texture when it is deleted, and may reuse its name later
+	for (int i = 0; i < numTextures; i++)
+	{
+		if (textureNames[i] == gState.boundTexture)
+			gState.boundTexture = 0;
+	}
+}
+
+void Render_Load3DMFTextures(TQ3MetaFile* metaFile, RendererTextureName* outTextureNames, bool forceClampUVs)
 {
 	for (int i = 0; i < metaFile->numTextures; i++)
 	{
@@ -441,40 +580,34 @@ void Render_Load3DMFTextures(TQ3MetaFile* metaFile, GLuint* outTextureNames, boo
 		GAME_ASSERT(textureShader->pixmap);
 
 		TQ3TexturingMode meshTexturingMode = kQ3TexturingModeOff;
-		GLenum internalFormat;
-		GLenum format;
-		GLenum type;
+		RendererTextureFormat textureFormat;
+		RendererPixelFormat pixelFormat;
 		switch (textureShader->pixmap->pixelType)
 		{
 			case kQ3PixelTypeRGB32:
 				meshTexturingMode = kQ3TexturingModeOpaque;
-				internalFormat = GL_RGB;
-				format = GL_BGRA;
-				type = GL_UNSIGNED_INT_8_8_8_8_REV;
+				textureFormat = kRendererTextureFormat_RGB;
+				pixelFormat = kRendererPixelFormat_ARGB8888;
 				break;
 			case kQ3PixelTypeARGB32:
 				meshTexturingMode = kQ3TexturingModeAlphaBlend;
-				internalFormat = GL_RGBA;
-				format = GL_BGRA;
-				type = GL_UNSIGNED_INT_8_8_8_8_REV;
+				textureFormat = kRendererTextureFormat_RGBA;
+				pixelFormat = kRendererPixelFormat_ARGB8888;
 				break;
 			case kQ3PixelTypeRGB16:
 				meshTexturingMode = kQ3TexturingModeOpaque;
-				internalFormat = GL_RGB;
-				format = GL_BGRA;
-				type = GL_UNSIGNED_SHORT_1_5_5_5_REV;
+				textureFormat = kRendererTextureFormat_RGB;
+				pixelFormat = kRendererPixelFormat_ARGB1555;
 				break;
 			case kQ3PixelTypeARGB16:
 				meshTexturingMode = kQ3TexturingModeAlphaTest;
-				internalFormat = GL_RGBA;
-				format = GL_BGRA;
-				type = GL_UNSIGNED_SHORT_1_5_5_5_REV;
+				textureFormat = kRendererTextureFormat_RGBA;
+				pixelFormat = kRendererPixelFormat_ARGB1555;
 				break;
 			case kQ3PixelTypeRGB24:
 				meshTexturingMode = kQ3TexturingModeOpaque;
-				internalFormat = GL_RGB;
-				format = GL_BGR;
-				type = GL_UNSIGNED_BYTE;
+				textureFormat = kRendererTextureFormat_RGB;
+				pixelFormat = kRendererPixelFormat_BGR8;
 				break;
 			default:
 				DoAlert("3DMF texture: Unsupported kQ3PixelType");
@@ -488,11 +621,10 @@ void Render_Load3DMFTextures(TQ3MetaFile* metaFile, GLuint* outTextureNames, boo
 			clampFlags |= kRendererTextureFlags_ClampV;
 
 		outTextureNames[i] = Render_LoadTexture(
-					 internalFormat,						// format in OpenGL
+					 textureFormat,							// format on the GPU
 					 textureShader->pixmap->width,			// width in pixels
 					 textureShader->pixmap->height,			// height in pixels
-					 format,								// what my format is
-					 type,									// size of each r,g,b
+					 pixelFormat,							// what my format is
 					 textureShader->pixmap->image,			// pointer to the actual texture pixels
 					 clampFlags);
 
@@ -646,6 +778,8 @@ void Render_EndFrame(void)
 	Render_FlushQueue();
 
 	gFrameStarted = false;
+
+	SDL_GL_SwapWindow(gSDLWindow);
 }
 
 #pragma mark -
@@ -1142,6 +1276,29 @@ void Render_DrawFadeOverlay(float opacity)
 
 	Render_SubmitMesh(gFullscreenQuad, NULL, &kDefaultRenderMods_FadeOverlay, &kQ3Point3D_Zero);
 }
+
+#if RENDERER_DEBUG_DRAW
+
+#pragma mark -
+
+/*******************************************/
+/*    DEBUG LINES                          */
+/*******************************************/
+
+void Render_DrawDebugLine(TQ3Point3D from, TQ3Point3D to)
+{
+	glBegin(GL_LINES);
+	glVertex3f(from.x, from.y, from.z);
+	glVertex3f(to.x, to.y, to.z);
+	glEnd();
+}
+
+void Render_SetWireframe(bool enable)
+{
+	glPolygonMode(GL_FRONT_AND_BACK, enable ? GL_LINE : GL_FILL);
+}
+
+#endif
 
 #pragma mark -
 

@@ -15,6 +15,8 @@ Boolean RemoveFromSplineObjectList(ObjNode *theNode);
 void EmptySplineObjectList(void);
 float IncreaseSplineIndex(ObjNode *theNode, float speed);
 float IncreaseSplineIndexZigZag(ObjNode *theNode, float speed);
+#if RENDERER_DEBUG_DRAW
 void DrawSplines(void);
+#endif
 
 void PatchSplineLoop(SplineDefType* spline);

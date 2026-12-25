@@ -302,7 +302,7 @@ static void DisposeSkeletonDefinitionMemory(SkeletonDefType *skeleton)
 
 	if (skeleton->textureNames)
 	{
-		glDeleteTextures(skeleton->numTextures, skeleton->textureNames);
+		Render_DeleteTextures(skeleton->numTextures, skeleton->textureNames);
 		DisposePtr((Ptr) skeleton->textureNames);
 		skeleton->numTextures = 0;
 		skeleton->textureNames = nil;

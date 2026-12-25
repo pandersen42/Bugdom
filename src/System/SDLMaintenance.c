@@ -26,15 +26,17 @@ static void UpdateDebugStats(void)
 		const char* debugModeName = "???";
 		switch (gDebugMode)
 		{
-			case 1: debugModeName = ""; break;
-			case 2: debugModeName = "show collisions"; break;
-			case 3: debugModeName = "show splines"; break;
+			case DEBUG_MODE_STATS: debugModeName = ""; break;
+#if RENDERER_DEBUG_DRAW
+			case DEBUG_MODE_BOXES: debugModeName = "show collisions"; break;
+			case DEBUG_MODE_SPLINES: debugModeName = "show splines"; break;
+#endif
 		}
 
 		SDL_snprintf(
 				gDebugTextBuffer, sizeof(gDebugTextBuffer),
 				"fps: %d\ntris: %d\nmeshes: %d+%d\ntiles: %ld/%ld%s\nnodes: %d\nheap: %dK, %dp\n\nx: %d\nz: %d\ny: %.3f %s%s\n%s\n%s\n\n\n\n\n\n\n\n\n"
-				"Bugdom %s - SDL %s\nOpenGL %s, %s @ %dx%d",
+				"Bugdom %s - SDL %s\n%s @ %dx%d",
 				(int)roundf(fps),
 				gRenderStats.triangles,
 				gRenderStats.meshesPass1,
@@ -54,8 +56,7 @@ static void UpdateDebugStats(void)
 				gLiquidCheat ? "Liquid cheat ON" : "",
 				GAME_VERSION,
 				SDL_GetRevision(),
-				glGetString(GL_VERSION),
-				glGetString(GL_RENDERER),
+				Render_GetInfoString(),
 				gWindowWidth,
 				gWindowHeight
 		);
@@ -72,7 +73,9 @@ void DoSDLMaintenance(void)
 	{
 		case DEBUG_MODE_OFF:
 		case DEBUG_MODE_NOTEXTURES:
+#if RENDERER_DEBUG_DRAW
 		case DEBUG_MODE_WIREFRAME:
+#endif
 			break;
 		default:
 			UpdateDebugStats();
@@ -136,6 +139,8 @@ void DoSDLMaintenance(void)
 		gDebugTextLastUpdatedAt = 0;
 		QD3D_UpdateDebugTextMesh(NULL);
 
-		glPolygonMode(GL_FRONT_AND_BACK, gDebugMode == DEBUG_MODE_WIREFRAME? GL_LINE: GL_FILL);
+#if RENDERER_DEBUG_DRAW
+		Render_SetWireframe(gDebugMode == DEBUG_MODE_WIREFRAME);
+#endif
 	}
 }

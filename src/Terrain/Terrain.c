@@ -40,9 +40,8 @@ static void BuildSuperTileLOD(SuperTileMemoryType *superTilePtr, short lod);
 #define	ITEM_WINDOW		1			// # supertiles for item add window (must be integer)
 #define	OUTER_SIZE		0.6f		// size of border out of add window for delete window (can be float)
 
-#define TILE_TEXTURE_INTERNAL_FORMAT	GL_RGB
-#define TILE_TEXTURE_FORMAT				GL_BGRA_EXT
-#define TILE_TEXTURE_TYPE				GL_UNSIGNED_SHORT_1_5_5_5_REV
+#define TILE_TEXTURE_FORMAT				kRendererTextureFormat_RGB
+#define TILE_PIXEL_FORMAT				kRendererPixelFormat_ARGB1555
 
 
 /**********************/
@@ -453,15 +452,13 @@ retryParseLODPref:
 				GAME_ASSERT(superTile->textureData[layer][lod]);
 
 				superTile->glTextureName[layer][lod] = Render_LoadTexture(		// create texture from buffer
-						TILE_TEXTURE_INTERNAL_FORMAT,
-						size,
-						size,
 						TILE_TEXTURE_FORMAT,
-						TILE_TEXTURE_TYPE,
+						size,
+						size,
+						TILE_PIXEL_FORMAT,
 						superTile->textureData[layer][lod],
 						kRendererTextureFlags_ClampBoth
 				);
-				CHECK_GL_ERROR();
 				GAME_ASSERT(superTile->glTextureName[layer][lod]);
 			}
 
@@ -531,7 +528,7 @@ int		numLayers;
 
 				if (superTile->glTextureName[layer][lod])
 				{
-					glDeleteTextures(1, &superTile->glTextureName[layer][lod]);
+					Render_DeleteTextures(1, &superTile->glTextureName[layer][lod]);
 					superTile->glTextureName[layer][lod] = 0;
 				}
 			}
@@ -988,8 +985,7 @@ static TQ3Vector3D	faceNormal[NUM_TRIS_IN_SUPERTILE];
 					0,
 					gTextureSizePerLOD[0],
 					gTextureSizePerLOD[0],
-					TILE_TEXTURE_FORMAT,
-					TILE_TEXTURE_TYPE,
+					TILE_PIXEL_FORMAT,
 					superTilePtr->textureData[layer][0],
 					0);
 		}
@@ -1072,8 +1068,7 @@ static void BuildSuperTileLOD(SuperTileMemoryType *superTilePtr, short lod)
 				0,
 				gTextureSizePerLOD[lod],
 				gTextureSizePerLOD[lod],
-				TILE_TEXTURE_FORMAT,
-				TILE_TEXTURE_TYPE,
+				TILE_PIXEL_FORMAT,
 				newBuffer,
 				0);
 	}
@@ -1487,6 +1482,7 @@ void DrawTerrain(const QD3DSetupOutputType *setupInfo)
 
 	Render_FlushQueue();												// flush before drawing 2D stuff
 
+#if RENDERER_DEBUG_DRAW
 	switch (gDebugMode)
 	{
 		case DEBUG_MODE_BOXES:
@@ -1501,6 +1497,7 @@ void DrawTerrain(const QD3DSetupOutputType *setupInfo)
 			DrawSplines();
 			break;
 	}
+#endif
 
 		/* DRAW IN-GAME 2D ELEMENTS */
 

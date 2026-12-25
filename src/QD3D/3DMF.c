@@ -27,7 +27,7 @@
 /*********************/
 
 TQ3MetaFile*				gObjectGroupFile[MAX_3DMF_GROUPS];
-GLuint*						gObjectGroupTextures[MAX_3DMF_GROUPS];
+RendererTextureName*						gObjectGroupTextures[MAX_3DMF_GROUPS];
 TQ3TriMeshFlatGroup			gObjectGroupList[MAX_3DMF_GROUPS][MAX_OBJECTS_IN_GROUP];
 TQ3BoundingSphere	gObjectGroupRadiusList[MAX_3DMF_GROUPS][MAX_OBJECTS_IN_GROUP];
 TQ3BoundingBox 		gObjectGroupBBoxList[MAX_3DMF_GROUPS][MAX_OBJECTS_IN_GROUP];
@@ -73,7 +73,7 @@ void LoadGrouped3DMF(FSSpec *spec, Byte groupNum)
 
 			/* UPLOAD TEXTURES TO GPU */
 
-	gObjectGroupTextures[groupNum] = (GLuint*) NewPtrClear(the3DMFFile->numTextures * sizeof(GLuint));
+	gObjectGroupTextures[groupNum] = (RendererTextureName*) NewPtrClear(the3DMFFile->numTextures * sizeof(RendererTextureName));
 
 	Render_Load3DMFTextures(the3DMFFile, gObjectGroupTextures[groupNum], false);
 
@@ -109,7 +109,7 @@ void Free3DMFGroup(Byte groupNum)
 	if (gObjectGroupTextures[groupNum] != nil)
 	{
 		GAME_ASSERT(gObjectGroupFile[groupNum] != nil);
-		glDeleteTextures(gObjectGroupFile[groupNum]->numTextures, gObjectGroupTextures[groupNum]);
+		Render_DeleteTextures(gObjectGroupFile[groupNum]->numTextures, gObjectGroupTextures[groupNum]);
 		DisposePtr((Ptr) gObjectGroupTextures[groupNum]);
 		gObjectGroupTextures[groupNum] = nil;
 	}

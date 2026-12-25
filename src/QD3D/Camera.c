@@ -54,8 +54,8 @@ float				gPlayerToCameraAngle = 0.0f;
 static TQ3Point3D 	gTargetTo,gTargetFrom;
 
 static bool			gLensFlaresInitialized = false;
-static GLuint		gLensFlareTextureNames[NUM_FLARE_TYPES] = {0,0,0,0};
-static GLuint		gMoonFlareTextureName = 0;
+static RendererTextureName	gLensFlareTextureNames[NUM_FLARE_TYPES] = {0,0,0,0};
+static RendererTextureName	gMoonFlareTextureName = 0;
 
 static float	gFlareOffsetTable[]=
 {
@@ -168,7 +168,7 @@ void DisposeLensFlares(void)
 
 	if (gMoonFlareTextureName)							// nuke any old moon shader
 	{
-		glDeleteTextures(1, &gMoonFlareTextureName);
+		Render_DeleteTextures(1, &gMoonFlareTextureName);
 		gMoonFlareTextureName = 0;
 	}
 
@@ -178,7 +178,7 @@ void DisposeLensFlares(void)
 	{
 		if (gLensFlareTextureNames[i])
 		{
-			glDeleteTextures(1, &gLensFlareTextureNames[i]);
+			Render_DeleteTextures(1, &gLensFlareTextureNames[i]);
 			gLensFlareTextureNames[i] = 0;
 		}
 	}
@@ -351,8 +351,6 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 {
 			/* INIT PROJECTION MATRIX */
 
-	glMatrixMode(GL_PROJECTION);
-
 	FillProjectionMatrix(
 			&gCameraViewToFrustumMatrix,
 			setupInfo->fov,
@@ -360,11 +358,7 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 			setupInfo->hither,
 			setupInfo->yon);
 
-	glLoadMatrixf((const GLfloat*) &gCameraViewToFrustumMatrix.value[0][0]);
-
-			/* INIT MODELVIEW MATRIX */
-
-	glMatrixMode(GL_MODELVIEW);
+			/* INIT VIEW MATRIX */
 
 	FillLookAtMatrix(
 			&gCameraWorldToViewMatrix,
@@ -372,20 +366,9 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 			&setupInfo->currentCameraLookAt,
 			&setupInfo->currentCameraUpVector);
 
-	glLoadMatrixf((const GLfloat*) &gCameraWorldToViewMatrix.value[0][0]);
+			/* PASS MATRICES TO RENDERER */
 
-			/* UPDATE LIGHT POSITIONS */
-
-	for (int i = 0; i < setupInfo->lightList.numFillLights; i++)
-	{
-		GLfloat lightVec[4];
-
-		lightVec[0] = -setupInfo->lightList.fillDirection[i].x;			// negate vector because OGL is stupid
-		lightVec[1] = -setupInfo->lightList.fillDirection[i].y;
-		lightVec[2] = -setupInfo->lightList.fillDirection[i].z;
-		lightVec[3] = 0;									// when w==0, this is a directional light, if 1 then point light
-		glLightfv(GL_LIGHT0+i, GL_POSITION, lightVec);
-	}
+	Render_SetCameraMatrices(&gCameraViewToFrustumMatrix, &gCameraWorldToViewMatrix);
 
 
 			/* GET CAMERA VIEW MATRIX INFO */
@@ -417,8 +400,6 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 		Q3Matrix4x4_SetScale(&temp, setupInfo->aspectRatio, 1, 1);
 		Q3Matrix4x4_Multiply(&gWindowToFrustum, &temp, &gWindowToFrustumCorrectAspect);
 	}
-
-	CHECK_GL_ERROR();
 }
 
 /**************** MOVE CAMERA: MANUAL ********************/

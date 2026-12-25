@@ -1,20 +1,32 @@
 #pragma once
 
 #include <QD3D.h>
-#include <SDL3/SDL_opengl.h>
 
-#if _DEBUG
-#define CHECK_GL_ERROR()												\
-	do {					 											\
-		GLenum err = glGetError();										\
-		if (err != GL_NO_ERROR)											\
-			DoFatalGLError(err, __func__, __LINE__);					\
-	} while(0)
-#else
-#define CHECK_GL_ERROR() do {} while(0)
+// Set to 1 to compile the debug line and wireframe modes (cycle through them with F8).
+#ifndef RENDERER_DEBUG_DRAW
+#define RENDERER_DEBUG_DRAW 0
 #endif
 
 #pragma mark -
+
+// Opaque handle to a texture that lives on the GPU. 0 means "no texture".
+typedef uint32_t RendererTextureName;
+
+// What the GPU should keep from the source pixels.
+typedef enum
+{
+	kRendererTextureFormat_RGB,			// discard alpha; texture is fully opaque
+	kRendererTextureFormat_RGBA,
+} RendererTextureFormat;
+
+// Layout of the source pixels in main memory.
+typedef enum
+{
+	kRendererPixelFormat_RGBA8,			// 4 bytes per pixel, in this order: R, G, B, A
+	kRendererPixelFormat_BGR8,			// 3 bytes per pixel, in this order: B, G, R
+	kRendererPixelFormat_ARGB8888,		// native-endian uint32_t, alpha in most significant byte
+	kRendererPixelFormat_ARGB1555,		// native-endian uint16_t, alpha in most significant bit
+} RendererPixelFormat;
 
 typedef struct RenderStats
 {
@@ -76,19 +88,20 @@ typedef enum
 
 #pragma mark -
 
-void DoFatalGLError(GLenum error, const char* function, int line);
-
-#pragma mark -
-
 void Render_CreateContext(void);
 
 void Render_DeleteContext(void);
+
+// Returns a description of the graphics API and GPU for the debug overlay.
+const char* Render_GetInfoString(void);
+
+void Render_SetVSync(bool enable);
 
 // Fills the argument with the default mesh rendering modifiers.
 void Render_SetDefaultModifiers(RenderModifiers* dest);
 
 // Sets up the initial renderer state.
-// Call this function after creating the OpenGL context.
+// Call this function after creating the rendering context.
 void Render_InitState(const TQ3ColorRGBA* clearColor);
 
 void Render_EndScene(void);
@@ -105,37 +118,49 @@ void Render_DisableFog(void);
 
 #pragma mark -
 
-void Render_BindTexture(GLuint textureName);
+// Sets the ambient light. The brightness must be premultiplied into the color.
+void Render_SetAmbientLight(const TQ3ColorRGB* color);
 
-// Wrapper for glTexImage that takes care of all the boilerplate associated with texture creation.
-// Returns an OpenGL texture name.
+// Sets all directional lights. Any lights from a previous call are replaced.
+// Directions are in world space and point away from the light source.
+// The brightness must be premultiplied into the colors.
+// New directions take effect at the next call to Render_SetCameraMatrices.
+void Render_SetFillLights(int numLights, const TQ3Vector3D* directions, const TQ3ColorRGB* colors);
+
+// Sets the 3D camera. Call this once per frame, after Render_StartFrame.
+void Render_SetCameraMatrices(const TQ3Matrix4x4* viewToFrustum, const TQ3Matrix4x4* worldToView);
+
+#pragma mark -
+
+// Creates a texture and uploads pixels to it.
 // Aborts the game on failure.
-GLuint Render_LoadTexture(
-		GLenum internalFormat,
+RendererTextureName Render_LoadTexture(
+		RendererTextureFormat textureFormat,
 		int width,
 		int height,
-		GLenum bufferFormat,
-		GLenum bufferType,
-		const GLvoid* pixels,
+		RendererPixelFormat pixelFormat,
+		const void* pixels,
 		RendererTextureFlags flags
 );
 
 void Render_UpdateTexture(
-		GLuint textureName,
+		RendererTextureName textureName,
 		int x,
 		int y,
 		int width,
 		int height,
-		GLenum bufferFormat,
-		GLenum bufferType,
-		const GLvoid* pixels,
-		int rowBytesInInput
+		RendererPixelFormat pixelFormat,
+		const void* pixels,
+		int rowLengthInPixels		// 0 if rows are tightly packed
 );
 
+// Deletes textures. Names set to 0 are ignored.
+void Render_DeleteTextures(int numTextures, const RendererTextureName* textureNames);
+
 // Uploads all textures from a 3DMF file to the GPU.
-// Requires an OpenGL context to be active.
+// Requires a rendering context to be active.
 // outTextureNames is an array with enough capacity to hold `metaFile->numTextures` texture names.
-void Render_Load3DMFTextures(TQ3MetaFile* metaFile, GLuint* outTextureNames, bool forceClampUVs);
+void Render_Load3DMFTextures(TQ3MetaFile* metaFile, RendererTextureName* outTextureNames, bool forceClampUVs);
 
 #pragma mark -
 
@@ -147,7 +172,7 @@ void Render_StartFrame(void);
 // May be called multiple times between Render_StartFrame and Render_EndFrame.
 void Render_FlushQueue(void);
 
-// Flushes the rendering queue and finishes the frame.
+// Flushes the rendering queue, finishes the frame, and shows it on screen.
 void Render_EndFrame(void);
 
 void Render_SetViewport(int x, int y, int w, int h);
@@ -190,6 +215,16 @@ void Render_Exit2D(void);
 #pragma mark -
 
 void Render_DrawFadeOverlay(float opacity);
+
+#pragma mark -
+
+#if RENDERER_DEBUG_DRAW
+// Draws a line right away, bypassing the rendering queue.
+// Call Render_ResetColor first.
+void Render_DrawDebugLine(TQ3Point3D from, TQ3Point3D to);
+
+void Render_SetWireframe(bool enable);
+#endif
 
 #pragma mark -
 
