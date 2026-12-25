@@ -22,6 +22,12 @@ project(${GAME_TARGET}
 option(BUILD_SDL_FROM_SOURCE "Build SDL from source" OFF)
 option(SDL_STATIC "Static link SDL" OFF)
 
+option(RENDERER_SDLGPU "Render with SDL_GPU (Metal) instead of OpenGL" OFF)
+
+if(RENDERER_SDLGPU AND NOT APPLE)
+	message(FATAL_ERROR "The SDL_GPU renderer only has Metal shaders. Turn off RENDERER_SDLGPU to use OpenGL.")
+endif()
+
 option(SANITIZE "Build with asan/ubsan" OFF)
 
 if(WIN32 OR APPLE)
@@ -95,7 +101,9 @@ endif()
 
 add_subdirectory(extern/Pomme)
 
-find_package(OpenGL REQUIRED)
+if(NOT RENDERER_SDLGPU)
+	find_package(OpenGL REQUIRED)
+endif()
 
 #------------------------------------------------------------------------------
 # EXECUTABLE TARGET
@@ -106,6 +114,13 @@ configure_file(${GAME_SRCDIR}/Headers/version.h.in ${GAME_SRCDIR}/Headers/versio
 
 # Glob all source files
 file(GLOB_RECURSE GAME_SOURCES CONFIGURE_DEPENDS ${GAME_SRCDIR}/*.c ${GAME_SRCDIR}/*.cpp ${GAME_SRCDIR}/*.h)
+
+# Keep only one of the two renderers
+if(RENDERER_SDLGPU)
+	list(REMOVE_ITEM GAME_SOURCES ${GAME_SRCDIR}/QD3D/Renderer.c)
+else()
+	list(REMOVE_ITEM GAME_SOURCES ${GAME_SRCDIR}/QD3D/RendererGPU.c)
+endif()
 
 # Make source groups match file tree
 source_group(TREE ${GAME_SRCDIR} PREFIX "" FILES ${GAME_SOURCES})
@@ -132,6 +147,7 @@ add_compile_definitions(
 )
 
 target_compile_definitions(${GAME_TARGET} PRIVATE
+	RENDERER_SDLGPU=$<BOOL:${RENDERER_SDLGPU}>
 	GL_SILENCE_DEPRECATION)
 
 if(NOT MSVC)
@@ -209,7 +225,11 @@ else()
 endif()
 
 # Link core dependencies
-target_link_libraries(${GAME_TARGET} PRIVATE Pomme OpenGL::GL)
+target_link_libraries(${GAME_TARGET} PRIVATE Pomme)
+
+if(NOT RENDERER_SDLGPU)
+	target_link_libraries(${GAME_TARGET} PRIVATE OpenGL::GL)
+endif()
 
 # Add required frameworks for KillMacMouseAcceleration
 if(APPLE)

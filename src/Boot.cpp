@@ -100,16 +100,23 @@ retryVideo:
 	}
 
 	// Create window
+	gCurrentAntialiasingLevel = gGamePrefs.antialiasingLevel;
+
+#if RENDERER_SDLGPU
+	const SDL_WindowFlags rendererWindowFlag = SDL_WINDOW_METAL;
+#else
+	const SDL_WindowFlags rendererWindowFlag = SDL_WINDOW_OPENGL;
+
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 
-	gCurrentAntialiasingLevel = gGamePrefs.antialiasingLevel;
 	if (gCurrentAntialiasingLevel != 0)
 	{
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 1 << gCurrentAntialiasingLevel);
 	}
+#endif
 
 	// Determine display
 	SDL_DisplayID display = gGamePrefs.displayNumMinus1 + 1;
@@ -128,7 +135,7 @@ retryVideo:
 		GAME_FULL_NAME " " GAME_VERSION,
 		initialWidth,
 		initialHeight,
-		SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+		rendererWindowFlag | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 
 	MoveToPreferredDisplay();
 

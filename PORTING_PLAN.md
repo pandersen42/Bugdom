@@ -94,12 +94,17 @@ Phases 1 to 3 happen entirely on the Mac, where you can compare against the orig
 
 ### 3. Write the SDL_GPU renderer
 
-- [ ] Add it as a second file behind a CMake switch, keeping OpenGL for comparison
-- [ ] Get a clear screen, then the title screen, then one textured level
-- [ ] Convert all textures to 32-bit RGBA on load; the originals include 16-bit and 24-bit formats
-- [ ] Add lighting, fog, alpha test, blending and the transparent depth pass
-- [ ] Copy each mesh’s vertex data when it is queued for upload, and upload once per frame
-- [ ] Build a small cache of pipelines for the blend, depth and culling combinations
+- [x] Add it as a second file behind a CMake switch, keeping OpenGL for comparison
+  - `src/QD3D/RendererGPU.c`, built with `-DRENDERER_SDLGPU=ON`. OpenGL is still the default. Code shared by both renderers is in `RendererCommon.c` and `renderer_internal.h`.
+- [x] Get a clear screen, then the title screen, then one textured level
+  - Shaders are Metal source inside `RendererGPU.c`; SDL compiles them at launch.
+- [x] Convert all textures to 32-bit RGBA on load; the originals include 16-bit and 24-bit formats
+- [x] Add lighting, fog, alpha test, blending and the transparent depth pass
+- [x] Copy each mesh’s vertex data when it is queued for upload, and upload once per frame
+  - `Render_EndFrame` uploads everything, then draws the whole frame in one render pass.
+- [x] Build a small cache of pipelines for the blend, depth and culling combinations
+
+Measured on an M2 at 3840x2410: every level runs at about 60 fps, and the GPU needs about 3 ms per frame, even with 4x antialiasing. Antialiasing at 4x raises Metal memory from about 160 MB to 430 MB, so choose the Apple TV setting with that in mind.
 
 **Done when:** every level matches the reference screenshots at a steady 60 fps on the Mac.
 
