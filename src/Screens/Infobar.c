@@ -69,6 +69,21 @@ static void ShowBossHealth(void);
 #define	INFOBAR_TEXTURE_HEIGHT	128
 #define	BOTTOM_BAR_Y_IN_TEXTURE	64
 
+#define	TOP_BAR_HEIGHT			62
+#define	BOTTOM_BAR_HEIGHT		60
+
+		/* FIT INFOBAR IN TV SAFE AREA (no effect if TV_MARGIN is 0) */
+
+#define	SAFE_SCALE			((GAME_VIEW_WIDTH - 2*TV_MARGIN) / (float) GAME_VIEW_WIDTH)
+#define	SAFE_X(x)			(TV_MARGIN + (x) * SAFE_SCALE)
+#define	SAFE_TOP(y)			(TV_MARGIN + (y) * SAFE_SCALE)
+#define	SAFE_BOTTOM(y)		(GAME_VIEW_HEIGHT - TV_MARGIN - (GAME_VIEW_HEIGHT - (y)) * SAFE_SCALE)
+
+		/* CLEAN COPY OF THE TOP BAR'S LEFT EDGE, FOR THE TV MARGIN */
+
+#define	CLEAN_EDGE_X_IN_TEXTURE	GAME_VIEW_WIDTH
+#define	CLEAN_EDGE_WIDTH		32
+
 
 		/* INFOBAR OBJTYPES */
 enum
@@ -247,6 +262,113 @@ void DisposeInfobarTexture(void)
 	gInfobarTextureIsDirty = true;
 }
 
+/*************** GET INFOBAR HEIGHT **********************/
+//
+// In 640x480 coordinates. Rounded down so there's no gap between the infobar and the 3D view.
+//
+
+int GetInfobarTopHeight(void)
+{
+	return (int) SAFE_TOP(TOP_BAR_HEIGHT);
+}
+
+int GetInfobarBottomHeight(void)
+{
+	return gGamePrefs.showBottomBar ? (int) (TV_MARGIN + BOTTOM_BAR_HEIGHT * SAFE_SCALE) : 0;
+}
+
+#if GAME_TV
+
+/*************** SET INFOBAR QUAD **********************/
+//
+// Texture coordinates are in pixels.
+//
+
+static void SetInfobarQuad(
+		TQ3TriMeshData* mesh, int quad,
+		float xyLeft, float xyTop, float xyRight, float xyBottom,
+		float uvLeft, float uvTop, float uvRight, float uvBottom)
+{
+	const float uMult = 1.0f / INFOBAR_TEXTURE_WIDTH;
+	const float vMult = 1.0f / INFOBAR_TEXTURE_HEIGHT;
+
+	TQ3Point3D* points = &mesh->points[quad * 4];
+	points[0] = (TQ3Point3D) {xyLeft,	xyBottom,	0};
+	points[1] = (TQ3Point3D) {xyRight,	xyBottom,	0};
+	points[2] = (TQ3Point3D) {xyRight,	xyTop,		0};
+	points[3] = (TQ3Point3D) {xyLeft,	xyTop,		0};
+
+	TQ3Param2D* uvs = &mesh->vertexUVs[quad * 4];
+	uvs[0] = (TQ3Param2D) {uMult * uvLeft,	vMult * uvBottom};
+	uvs[1] = (TQ3Param2D) {uMult * uvRight,	vMult * uvBottom};
+	uvs[2] = (TQ3Param2D) {uMult * uvRight,	vMult * uvTop};
+	uvs[3] = (TQ3Param2D) {uMult * uvLeft,	vMult * uvTop};
+}
+
+/*************** MAKE INFOBAR MESHES FOR TV **********************/
+//
+// Everything the player needs to read is in the safe area.
+// Mirrored pieces of the artwork fill the margin around it.
+//
+
+static TQ3TriMeshData* MakeTopMeshForTV(void)
+{
+	const float leafLeft	= 480;				// this part of the art is just a leaf, and nothing gets drawn over it
+	const float leafRight	= 624;
+	const float artRight	= 639.5f;
+	const float bottom		= SAFE_TOP(TOP_BAR_HEIGHT);
+
+	TQ3TriMeshData* mesh = MakeQuadMesh(7, 1, 1);
+
+	SetInfobarQuad(mesh, 0,
+			SAFE_X(0), TV_MARGIN, SAFE_X(640), bottom,
+			0, 0, 640, TOP_BAR_HEIGHT);
+
+			/* LEFT & RIGHT MARGINS */
+
+	SetInfobarQuad(mesh, 1,
+			0, TV_MARGIN, TV_MARGIN, bottom,
+			CLEAN_EDGE_X_IN_TEXTURE + TV_MARGIN, 0, CLEAN_EDGE_X_IN_TEXTURE + .5f, TOP_BAR_HEIGHT);
+
+	SetInfobarQuad(mesh, 2,
+			640 - TV_MARGIN, TV_MARGIN, 640, bottom,
+			artRight, 0, artRight - TV_MARGIN, TOP_BAR_HEIGHT);
+
+			/* TOP MARGIN */
+
+	for (int i = 0; i < 4; i++)
+	{
+		bool mirror = !(i & 1);
+		SetInfobarQuad(mesh, 3 + i,
+				160 * i, 0, 160 * (i+1), TV_MARGIN,
+				mirror ? leafRight : leafLeft, TV_MARGIN, mirror ? leafLeft : leafRight, .5f);
+	}
+
+	return mesh;
+}
+
+static TQ3TriMeshData* MakeBottomMeshForTV(void)
+{
+	const float vTop	= BOTTOM_BAR_Y_IN_TEXTURE + .5f;
+	const float vBottom	= BOTTOM_BAR_Y_IN_TEXTURE + BOTTOM_BAR_HEIGHT - .5f;
+	const float top		= SAFE_BOTTOM(480 - BOTTOM_BAR_HEIGHT);
+	const float bottom	= 480 - TV_MARGIN;
+
+	TQ3TriMeshData* mesh = MakeQuadMesh(4, 1, 1);
+
+	SetInfobarQuad(mesh, 0, SAFE_X(0), top, SAFE_X(640), bottom, 0, vTop, 640, vBottom);
+
+			/* LEFT, RIGHT & BOTTOM MARGINS */
+
+	SetInfobarQuad(mesh, 1, 0, top, TV_MARGIN, bottom, TV_MARGIN, vTop, .5f, vBottom);
+	SetInfobarQuad(mesh, 2, 640 - TV_MARGIN, top, 640, bottom, 639.5f, vTop, 639.5f - TV_MARGIN, vBottom);
+	SetInfobarQuad(mesh, 3, 0, bottom, 640, 480, 0, vBottom, 640, vBottom - 18);		// stop short of the boss's health
+
+	return mesh;
+}
+
+#endif
+
 /*************** INIT INFOBAR **********************/
 //
 // Doesnt init inventories, just the physical infobar itself.
@@ -267,6 +389,14 @@ void InitInfobar(void)
 			/* DO TOP */
 
 	DrawSprite(SPRITE_INFOBARTOP, 0, 0);
+
+#if GAME_TV
+	for (int y = 0; y < TOP_BAR_HEIGHT; y++)
+	{
+		uint32_t* row = gInfobarTexture + y * INFOBAR_TEXTURE_WIDTH;
+		SDL_memcpy(row + CLEAN_EDGE_X_IN_TEXTURE, row, CLEAN_EDGE_WIDTH * sizeof(uint32_t));
+	}
+#endif
 
 			/* DO BOTTOM */
 
@@ -290,6 +420,9 @@ void InitInfobar(void)
 
 	GAME_ASSERT_MESSAGE(!gInfobarTopMesh, "infobar top mesh already created");
 
+#if GAME_TV
+	gInfobarTopMesh = MakeTopMeshForTV();
+#else
 	gInfobarTopMesh = MakeQuadMesh_UI(
 			0, 0, 640, 62,
 			0,
@@ -297,6 +430,7 @@ void InitInfobar(void)
 			uMult * 640,
 			vMult * 62
 	);
+#endif
 	gInfobarTopMesh->texturingMode = kQ3TexturingModeOpaque;
 	gInfobarTopMesh->glTextureName = gInfobarTextureName;
 
@@ -308,7 +442,7 @@ void InitInfobar(void)
 	{
 		// Make a mesh that only shows the boss's health
 		gInfobarBottomMesh = MakeQuadMesh_UI(
-				(640-BOSS_WIDTH)/2, 420+20, (640+BOSS_WIDTH)/2, 420+40,
+				SAFE_X((640-BOSS_WIDTH)/2), SAFE_BOTTOM(420+20), SAFE_X((640+BOSS_WIDTH)/2), SAFE_BOTTOM(420+40),
 				uMult * ((640-BOSS_WIDTH)/2 + 0.5f),
 				vMult * (BOTTOM_BAR_Y_IN_TEXTURE + 20 + 0.5f),
 				uMult * ((640+BOSS_WIDTH)/2 - 0.5f),
@@ -316,12 +450,16 @@ void InitInfobar(void)
 	}
 	else
 	{
+#if GAME_TV
+		gInfobarBottomMesh = MakeBottomMeshForTV();
+#else
 		gInfobarBottomMesh = MakeQuadMesh_UI(
 				0, 420, 640, 480,
 				uMult * 0,
 				vMult * BOTTOM_BAR_Y_IN_TEXTURE,
 				uMult * 640,
 				vMult * (BOTTOM_BAR_Y_IN_TEXTURE + 60));
+#endif
 	}
 	gInfobarBottomMesh->texturingMode = kQ3TexturingModeOpaque;
 	gInfobarBottomMesh->glTextureName = gInfobarTextureName;

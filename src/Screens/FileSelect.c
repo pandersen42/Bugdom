@@ -358,7 +358,7 @@ static void MakeFileObjects(const int fileNumber, bool createPickables)
 		}
 
 		// Delete
-		if (canDelete)
+		if (canDelete && saveDataValid)
 		{
 			TQ3Point3D quadCenter = { x+30*gs, y-65*gs, 0 };
 			NewPickableQuad(quadCenter, .3f*100*gs, deleteScale*50*gs, kPickBits_Delete | fileNumber);
@@ -449,6 +449,10 @@ static void DeleteFileInSlot(int fileNumber)
 	PopFloppy(fileNumber);
 
 	DeleteSavedGame(fileNumber);
+	DisablePick(kPickBits_Delete | fileNumber);
+#if GAME_TV
+	SnapAnalogCursor(kPickBits_Floppy | fileNumber);
+#endif
 
 	MakeFileObjects(fileNumber, false);
 }
@@ -466,6 +470,10 @@ static void FileScreenDrawStuff(const QD3DSetupOutputType *setupInfo)
 
 static int FileScreenMainLoop()
 {
+#if GAME_TV
+	SnapAnalogCursor(kPickBits_Floppy | 0);
+#endif
+
 	gFileScreenAwaitingInput = true;
 	int finalPick = -1;
 	float transitionAwayTime = 0;

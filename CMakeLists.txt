@@ -4,6 +4,7 @@ set(GAME_TARGET				"Bugdom")
 set(GAME_FULL_NAME			"Bugdom")
 set(GAME_VERSION			"1.3.5")
 set(GAME_IDENTIFIER			"io.jor.bugdom")
+set(GAME_BUNDLE_IDENTIFIER	"${GAME_IDENTIFIER}")
 set(GAME_COPYRIGHT			"© 1999 Pangea Software, Inc., © 2025 Iliyas Jorio.")
 
 set(GAME_DATADIR			"${CMAKE_SOURCE_DIR}/Data")
@@ -40,6 +41,18 @@ if(GAME_TVOS)
 	# To sign the app with your own Apple account, pass your team ID and a bundle ID that you control
 	set(TVOS_DEVELOPMENT_TEAM "" CACHE STRING "Apple developer team ID")
 	set(TVOS_BUNDLE_IDENTIFIER "${GAME_IDENTIFIER}" CACHE STRING "Bundle ID of the tvOS app")
+endif()
+
+option(TV_INTERFACE "Use the Apple TV interface on macOS, for testing (always on for tvOS)" OFF)
+if(GAME_TVOS)
+	set(TV_INTERFACE ON CACHE BOOL "Use the Apple TV interface" FORCE)
+elseif(TV_INTERFACE AND NOT APPLE)
+	message(FATAL_ERROR "TV_INTERFACE only works on Apple platforms.")
+elseif(TV_INTERFACE)
+	enable_language(OBJC)
+
+	# Keep this version's saves apart from the regular game's
+	set(GAME_BUNDLE_IDENTIFIER	"${GAME_IDENTIFIER}.tv")
 endif()
 
 if(RENDERER_SDLGPU AND NOT APPLE)
@@ -186,6 +199,12 @@ elseif(APPLE)
 	set_source_files_properties(${CMAKE_SOURCE_DIR}/packaging/${GAME_TARGET}.icns PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 endif()
 
+if(TV_INTERFACE)
+	# Objective-C code to work with NSUserDefaults
+	set_source_files_properties(${GAME_SRCDIR}/System/SaveDefaults.m PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+	list(APPEND GAME_SOURCES ${GAME_SRCDIR}/System/SaveDefaults.m)
+endif()
+
 add_executable(${GAME_TARGET} ${GAME_SOURCES})
 
 target_include_directories(${GAME_TARGET} PRIVATE ${GAME_SRCDIR}/Headers)
@@ -200,6 +219,7 @@ add_compile_definitions(
 
 target_compile_definitions(${GAME_TARGET} PRIVATE
 	RENDERER_SDLGPU=$<BOOL:${RENDERER_SDLGPU}>
+	GAME_TV=$<BOOL:${TV_INTERFACE}>
 	GL_SILENCE_DEPRECATION)
 
 if(NOT MSVC)
@@ -347,7 +367,7 @@ set_target_properties(${GAME_TARGET} PROPERTIES
 	MACOSX_BUNDLE_SHORT_VERSION_STRING	${GAME_VERSION}			# CFBundleShortVersionString
 	MACOSX_BUNDLE_COPYRIGHT				${GAME_COPYRIGHT}		# NSHumanReadableCopyright (supersedes CFBundleGetInfoString (MACOSX_BUNDLE_INFO_STRING))
 	MACOSX_BUNDLE_BUNDLE_NAME			${GAME_FULL_NAME}		# CFBundleName - user-visible short name for the bundle, up to 15 characters
-	MACOSX_BUNDLE_GUI_IDENTIFIER		${GAME_IDENTIFIER}		# CFBundleIdentifier - unique bundle ID in reverse-DNS format
+	MACOSX_BUNDLE_GUI_IDENTIFIER		${GAME_BUNDLE_IDENTIFIER}		# CFBundleIdentifier - unique bundle ID in reverse-DNS format
 
 	# If CODE_SIGN_IDENTITY is NOT empty: tell Xcode to codesign the app properly
 	# Otherwise, if it's empty: explicitly turn off code signing, otherwise downloaded app will be quarantined forever
@@ -355,7 +375,7 @@ set_target_properties(${GAME_TARGET} PROPERTIES
 	XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY[variant=Debug] ""		# don't bother signing debug build
 
 	# Bundle ID required for code signing - must match CFBundleIdentifier otherwise xcode will complain
-	XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${GAME_IDENTIFIER}
+	XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${GAME_BUNDLE_IDENTIFIER}
 
 	# Don't bother with universal builds when we're working on the debug version
 	XCODE_ATTRIBUTE_ONLY_ACTIVE_ARCH[variant=Debug] "YES"

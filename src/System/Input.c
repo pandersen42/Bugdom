@@ -32,12 +32,14 @@ typedef struct KeyBinding
 	int gamepadButton;
 } KeyBinding;
 
+#if !GAME_TV
 static struct
 {
 	TQ3Point2D pos;
 	bool didMove;
 	bool steeredByThumbstick;
 } gAnalogCursor;
+#endif
 
 
 /****************************/
@@ -219,6 +221,9 @@ TQ3Vector2D GetThumbStickVector(bool rightStick)
 void UpdateInput(void)
 {
 	SDL_PumpEvents();
+#if GAME_TV
+	DoTVMaintenance();
+#endif
 
 		/* CHECK FOR NEW MOUSE BUTTONS */
 
@@ -349,6 +354,7 @@ void UpdateKeyMap(void)
 		/* WHILE WE'RE HERE LET'S DO SOME SPECIAL KEY CHECKS */
 		/*****************************************************/
 
+#if !GAME_TV
 	if (GetNewKeyState_SDL(SDL_SCANCODE_RETURN)
 		&& (GetKeyState_SDL(SDL_SCANCODE_LALT) || GetKeyState_SDL(SDL_SCANCODE_RALT)))
 	{
@@ -362,6 +368,7 @@ void UpdateKeyMap(void)
 	{
 		CleanQuit();
 	}
+#endif
 }
 
 
@@ -412,7 +419,7 @@ Boolean GetSkipScreenInput(void)
 
 Boolean IsCmdQPressed(void)
 {
-#if __APPLE__
+#if __APPLE__ && !GAME_TV
 	return (GetKeyState_SDL(SDL_SCANCODE_LGUI) || GetKeyState_SDL(SDL_SCANCODE_RGUI))
 		&& GetNewKeyState_SDL(SDL_GetScancodeFromKey(SDLK_Q, NULL));
 #else
@@ -438,6 +445,9 @@ void EatMouseEvents(void)
 
 void CaptureMouse(Boolean doCapture)
 {
+#if GAME_TV
+	(void) doCapture;		// there's no mouse
+#else
 	SDL_PumpEvents();	// Prevent SDL from thinking mouse buttons are stuck as we switch into relative mode
 	SDL_SetWindowMouseGrab(gSDLWindow, doCapture);
 	SDL_SetWindowRelativeMouseMode(gSDLWindow, doCapture);
@@ -449,6 +459,7 @@ void CaptureMouse(Boolean doCapture)
 	EatMouseEvents();
 
 	SetMacLinearMouse(doCapture);
+#endif
 }
 
 /***************** GET MOUSE DELTA *****************/
@@ -541,6 +552,18 @@ static SDL_Gamepad* TryOpenGamepadFromJoystick(SDL_JoystickID joystickID)
 	// Use this one
 	gSDLGamepad = SDL_OpenGamepad(joystickID);
 
+#if GAME_TV
+	// SDL mistakes some remotes for gamepads: it only knows those that tvOS calls "Siri Remote", not an iPhone
+	// or several remotes combined into one. Skip them, or we'd ignore the real gamepad. No remote has a Y button.
+	if (gSDLGamepad && !SDL_GamepadHasButton(gSDLGamepad, SDL_GAMEPAD_BUTTON_NORTH))
+	{
+		SDL_Log("Skipped joystick %d, which looks like a remote: \"%s\"", joystickID, SDL_GetGamepadName(gSDLGamepad));
+		SDL_CloseGamepad(gSDLGamepad);
+		gSDLGamepad = NULL;
+		return NULL;
+	}
+#endif
+
 	SDL_Log("Opened joystick %d as gamepad: \"%s\"", joystickID, SDL_GetGamepadName(gSDLGamepad));
 
 //	gUserPrefersGamepad = true;
@@ -631,6 +654,8 @@ void OnJoystickRemoved(SDL_JoystickID which)
 }
 
 #pragma mark -
+
+#if !GAME_TV		// TV.c has its own version
 
 /***************** ANALOG MOUSE CURSOR *****************/
 
@@ -727,3 +752,5 @@ void WarpMouseToCenter(void)
 
 	SDL_WarpMouseInWindow(gSDLWindow, windowPointWidth/2, windowPointHeight/2);
 }
+
+#endif // !GAME_TV

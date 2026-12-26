@@ -295,6 +295,9 @@ void QD3D_DrawScene(QD3DSetupOutputType *setupInfo, void (*drawRoutine)(const QD
 
 	Render_Enter2D_Full640x480();
 	SubmitInfobarOverlay();			// draw 2D elements on top
+#if GAME_TV
+	SubmitAnalogCursor();
+#endif
 	if (gGammaFadeFactor < 1.0f)
 		Render_DrawFadeOverlay(gGammaFadeFactor);
 	QD3D_DrawDebugTextMesh();

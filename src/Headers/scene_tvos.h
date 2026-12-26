@@ -15,6 +15,8 @@ extern "C" {
 
 bool AttachWindowToScene(SDL_Window* window);
 
+bool DoesMenuButtonGoHome(void);		// in TV.c
+
 #ifdef __cplusplus
 }
 #endif

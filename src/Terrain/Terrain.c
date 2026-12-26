@@ -1503,8 +1503,7 @@ void DrawTerrain(const QD3DSetupOutputType *setupInfo)
 
 	Render_Enter2D_NormalizedCoordinates(setupInfo->aspectRatio);
 	DrawLensFlare(setupInfo);
-	if (gPauseQuad)
-		Render_SubmitMesh(gPauseQuad, NULL, &kDefaultRenderMods_UI, &kQ3Point3D_Zero);
+	SubmitPauseOverlay();
 	Render_FlushQueue();
 	Render_Exit2D();
 }

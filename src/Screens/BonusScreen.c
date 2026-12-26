@@ -642,6 +642,9 @@ int mouseY = 0;
 	bool captionsCreatedYet = false;
 
 	InitAnalogCursor();
+#if GAME_TV
+	SnapAnalogCursor(gSaveYes->PickID);
+#endif
 	while(true)
 	{
 		moveTextUpwardsTween += gFramesPerSecondFrac;

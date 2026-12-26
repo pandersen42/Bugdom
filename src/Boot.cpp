@@ -100,6 +100,10 @@ static void Boot(int argc, char** argv)
 	// Load game prefs before starting
 	InitPrefs();
 
+#if GAME_TV
+	InitTVInput();
+#endif
+
 retryVideo:
 	// Initialize SDL video subsystem
 	if (!SDL_Init(SDL_INIT_VIDEO))

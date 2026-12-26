@@ -3,6 +3,7 @@
 //
 
 void DoPaused(void);
+void SubmitPauseOverlay(void);
 void ShowLevelIntroScreen(void);
 void DoSettingsScreen(void);
 void DoAboutScreens(void);

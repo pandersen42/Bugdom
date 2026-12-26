@@ -16,12 +16,14 @@
 
 static const char* GenerateKiddieModeSubtitle(void);
 static const char* GenerateDetailSubtitle(void);
+#if !GAME_TV
 static const char* GenerateMSAASubtitle(void);
 
 static void OnChangeFullscreenMode(void)
 {
 	SetFullscreenMode(true);
 }
+#endif
 
 /****************************/
 /*    CONSTANTS             */
@@ -80,6 +82,7 @@ static const SettingEntry gSettingsMenu[] =
 		.choices = {"No", "Yes"},
 	},
 
+#if !GAME_TV
 	{
 		.kind = kCloverRange,
 		.ptr = &gGamePrefs.mouseSensitivityLevel,
@@ -87,6 +90,7 @@ static const SettingEntry gSettingsMenu[] =
 		.nChoices = NUM_MOUSE_SENSITIVITY_LEVELS,
 		.choices = {"1","2","3","4","5","6","7","8"},
 	},
+#endif
 
 	{
 		.kind = kCycler,
@@ -115,12 +119,31 @@ static const SettingEntry gSettingsMenu[] =
 	},
 #endif
 
+#if GAME_TV
+	{
+		.kind = kCycler,
+		.ptr = &gGamePrefs.lowDetail,
+		.label = "Level of detail",
+		.subtitle = GenerateDetailSubtitle,
+		.nChoices = 2,
+		.choices = {"High", "Low"},
+	},
+
+	{
+		.kind = kCycler,
+		.ptr = &gGamePrefs.force4x3AspectRatio,
+		.label = "Aspect ratio",
+		.nChoices = 2,
+		.choices = {"Fit to screen", "Pillarboxed 4:3"},
+	},
+#else
 	{
 		.kind = kButton,
 		.ptr = NULL,
 		.label = "Video settings",
 		.id = 'vide',
 	},
+#endif
 
 	// End sentinel
 	{
@@ -132,6 +155,7 @@ static const SettingEntry gSettingsMenu[] =
 	}
 };
 
+#if !GAME_TV
 static SettingEntry gVideoMenu[] =
 {
 	{
@@ -197,6 +221,7 @@ static SettingEntry gVideoMenu[] =
 		.nChoices = 0,
 	}
 };
+#endif
 
 
 /***********************************************/
@@ -223,12 +248,14 @@ static const char* GenerateDetailSubtitle(void)
 	return gGamePrefs.lowDetail ? "The \223ATI Rage II\224 look" : NULL;
 }
 
+#if !GAME_TV
 static const char* GenerateMSAASubtitle(void)
 {
 	return gGamePrefs.antialiasingLevel != gCurrentAntialiasingLevel
 		? "Will apply when you restart the game"
 		: NULL;
 }
+#endif
 
 /****************** SETUP SETTINGS SCREEN **************************/
 
@@ -376,6 +403,7 @@ static void SetupSettingsScreen(const char* title, const SettingEntry* menu)
 	MakeSpiderButton((TQ3Point3D) {-100, -100, 0}, "DONE", PICKID_SPIDER);
 }
 
+#if !GAME_TV
 static void MakeMSAAWarning(void)
 {
 	TextMeshDef tmd;
@@ -387,6 +415,7 @@ static void MakeMSAAWarning(void)
 
 	TextMesh_Create(&tmd, "The new antialiasing level will take effect when you restart the game.");
 }
+#endif
 
 /******************* DO SETTINGS SCREEN ********************/
 
@@ -428,6 +457,9 @@ void DoSettingsScreen(void)
 	SetupSettingsScreen("Settings", gSettingsMenu);
 	bool done = false;
 
+#if GAME_TV
+	SnapAnalogCursor(PICKID_SETTING_CYCLER | 0);
+#else
 	for (int i = 0; gVideoMenu[i].kind != kEND_SENTINEL; i++)
 	{
 		if (gVideoMenu[i].ptr == &gGamePrefs.displayNumMinus1)
@@ -435,6 +467,7 @@ void DoSettingsScreen(void)
 			gVideoMenu[i].nChoices = SDL_min(8, GetNumDisplays());
 		}
 	}
+#endif
 
 	while (!done)
 	{
@@ -445,7 +478,9 @@ void DoSettingsScreen(void)
 		QD3D_CalcFramesPerSecond();
 		DoSDLMaintenance();
 
-		if (GetNewKeyState(kKey_UI_Cancel))
+		if (GetNewKeyState(kKey_UI_Cancel)
+			|| GetNewKeyState(kKey_UI_PadBack)
+			|| GetNewKeyState(kKey_UI_PadCancel))
 		{
 			done = true;
 			continue;
@@ -468,6 +503,7 @@ void DoSettingsScreen(void)
 			{
 				PlayEffect_Parms(EFFECT_BONUSCLICK, FULL_CHANNEL_VOLUME, FULL_CHANNEL_VOLUME, kMiddleC - 12);
 
+#if !GAME_TV
 				switch (gCurrentMenu[settingID].id)
 				{
 				case 'vide':
@@ -475,6 +511,7 @@ void DoSettingsScreen(void)
 					SetupSettingsScreen("Video settings", gVideoMenu);
 					MakeMSAAWarning();
 				}
+#endif
 			}
 			else if (pickID == PICKID_SPIDER)
 			{

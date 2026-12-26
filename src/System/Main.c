@@ -237,7 +237,7 @@ void InitPrefs(void)
 	gGamePrefs.mouseSensitivityLevel= DEFAULT_MOUSE_SENSITIVITY_LEVEL;
 	gGamePrefs.dragonflyControl		= 0;
 	gGamePrefs.lowDetail			= false;
-	gGamePrefs.showBottomBar		= true;
+	gGamePrefs.showBottomBar		= !GAME_TV;		// the margins already take up some room on TV
 	gGamePrefs.force4x3AspectRatio	= false;
 	gGamePrefs.fullscreen			= true;
 	gGamePrefs.vsync				= true;
@@ -392,7 +392,12 @@ float fps;
 
 			/* SEE IF PAUSE GAME */
 
-		if (GetNewKeyState(kKey_Pause) || IsCmdQPressed())		// see if pause/abort
+		bool wantPause = GetNewKeyState(kKey_Pause) || IsCmdQPressed();		// see if pause/abort
+#if GAME_TV
+		wantPause |= ShouldPauseForTV();
+#endif
+
+		if (wantPause)
 		{
 			CaptureMouse(false);
 			DoPaused();
@@ -503,8 +508,8 @@ QD3DSetupInputType	viewDef;
 	
 	viewDef.camera.fov 				= 1.1;
 	
-	viewDef.view.paneClip.top		=	62;
-	viewDef.view.paneClip.bottom	=	gGamePrefs.showBottomBar ? 60 : 0;
+	viewDef.view.paneClip.top		=	GetInfobarTopHeight();
+	viewDef.view.paneClip.bottom	=	GetInfobarBottomHeight();
 	viewDef.view.paneClip.left		=	0;
 	viewDef.view.paneClip.right		=	0;
 
@@ -805,7 +810,7 @@ unsigned long	someLong;
 				/* BOOT STUFF */
 				/**************/
 
-	TryOpenGamepad(true);
+	TryOpenGamepad(!GAME_TV);
 
 	ToolBoxInit();
 
@@ -836,8 +841,12 @@ unsigned long	someLong;
 
 	DoLegalScreen();
 
+#if GAME_TV
+	DoConnectControllerScreen();
+#else
 	SDL_HideCursor();
 	WarpMouseToCenter();							// prime cursor position
+#endif
 
 	CheckDebugShortcutKeysOnBoot();
 	DoPangeaLogo();

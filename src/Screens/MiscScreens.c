@@ -35,6 +35,11 @@ static void MoveLogoBG(ObjNode *theNode);
 
 TQ3TriMeshData* gPauseQuad = nil;
 
+#if GAME_TV
+static TQ3TriMeshData* gNoControllerMesh = nil;
+static TQ3TriMeshData* gSaveReminderMesh = nil;
+#endif
+
 
 
 /****************** ADJUST CAMERA WHILE PAUSED **********************/
@@ -73,6 +78,89 @@ static void CheckPauseCameraKeys(void)
 		if (gPauseQuad->diffuseColor.a > 1.0f)
 			gPauseQuad->diffuseColor.a = 1.0f;
 	}
+}
+
+
+#if GAME_TV
+
+/****************** CUT "EXIT PROGRAM" OUT OF PAUSE SIGN **********************/
+//
+// Apps don't quit on their own on tvOS. Draw the sign as two pieces, without the strip that has the last option.
+//
+
+static TQ3TriMeshData* MakePauseQuadsForTV(float xs, float ys)
+{
+	const float cutTop		= 0.755f;			// in texture coordinates
+	const float cutBottom	= 0.915f;
+	const float top			= ys * (1 - (cutBottom - cutTop));
+	const float seam		= top - 2*ys * cutTop;
+
+	TQ3TriMeshData* mesh = MakeQuadMesh(2, 1.0f, 1.0f);
+
+	for (int i = 0; i < 2; i++)
+	{
+		float yTop		= i == 0 ? top : seam;
+		float yBottom	= i == 0 ? seam : -top;
+		float vTop		= i == 0 ? 0 : cutBottom;
+		float vBottom	= i == 0 ? cutTop : 1;
+
+		mesh->points[i*4 + 0] = (TQ3Point3D) { -xs, yBottom, 0 };
+		mesh->points[i*4 + 1] = (TQ3Point3D) { +xs, yBottom, 0 };
+		mesh->points[i*4 + 2] = (TQ3Point3D) { +xs, yTop, 0 };
+		mesh->points[i*4 + 3] = (TQ3Point3D) { -xs, yTop, 0 };
+
+		mesh->vertexUVs[i*4 + 0].v = mesh->vertexUVs[i*4 + 1].v = vBottom;
+		mesh->vertexUVs[i*4 + 2].v = mesh->vertexUVs[i*4 + 3].v = vTop;
+	}
+
+	return mesh;
+}
+
+/****************** MESSAGES BELOW PAUSE SIGN **********************/
+
+static void MakePauseMessageMeshes(void)
+{
+	TextMeshDef tmd;
+	TextMesh_FillDef(&tmd);
+	tmd.align = TEXTMESH_ALIGN_CENTER;
+
+	gNoControllerMesh = TextMesh_CreateMesh(&tmd, "Connect a controller to resume");
+	gNoControllerMesh->diffuseColor = TQ3ColorRGBA_FromInt(0xbee000ff);
+
+	if (gRealLevel < LEVEL_NUM_ANTKING)			// the game doesn't offer to save after the last level
+		gSaveReminderMesh = TextMesh_CreateMesh(&tmd, "You can save when you finish a level");
+}
+
+#endif
+
+/****************** SUBMIT PAUSE OVERLAY **********************/
+//
+// Must be in 2D mode with normalized coordinates.
+//
+
+void SubmitPauseOverlay(void)
+{
+	if (!gPauseQuad)
+		return;
+
+	Render_SubmitMesh(gPauseQuad, NULL, &kDefaultRenderMods_UI, &kQ3Point3D_Zero);
+
+#if GAME_TV
+	TQ3TriMeshData* message = gSDLGamepad ? gSaveReminderMesh : gNoControllerMesh;
+	if (message)
+	{
+		// Static because matrix must survive beyond this call
+		static TQ3Matrix4x4 m;
+		float scale = gSDLGamepad ? .003f : .004f;
+		Q3Matrix4x4_SetScale(&m, scale, scale, 1);
+		m.value[3][1] = -.6f;
+
+		if (gSDLGamepad)						// fade with the sign when moving the camera
+			message->diffuseColor.a = SDL_clamp(gPauseQuad->diffuseColor.a, 0, 1);
+
+		Render_SubmitMesh(message, &m, &kDefaultRenderMods_UI, &kQ3Point3D_Zero);
+	}
+#endif
 }
 
 
@@ -115,12 +203,21 @@ int curState = kPauseChoice_Resume;
 
 	GAME_ASSERT_MESSAGE(!gPauseQuad, "Pause quad already created!");
 
+#if GAME_TV
+	float xs = .6f;									// larger than on a computer, to be readable from the couch
+	float ys = xs/imageAspectRatio;
+
+	gPauseQuad = MakePauseQuadsForTV(xs, ys);
+	MakePauseMessageMeshes();
+#else
 	gPauseQuad = MakeQuadMesh(1, 1.0f, 1.0f);
+#endif
 	gPauseQuad->hasVertexNormals = false;
 	gPauseQuad->texturingMode = kQ3TexturingModeAlphaBlend;
 	gPauseQuad->glTextureName = textures[curState];		// resume
 	gPauseQuad->diffuseColor = (TQ3ColorRGBA) {1, 1, 1, 1};
 
+#if !GAME_TV
 	float xs = .4f;
 	float ys = xs/imageAspectRatio;
 
@@ -128,6 +225,7 @@ int curState = kPauseChoice_Resume;
 	gPauseQuad->points[1] = (TQ3Point3D) { +xs, -ys, 0 };
 	gPauseQuad->points[2] = (TQ3Point3D) { +xs, +ys, 0 };
 	gPauseQuad->points[3] = (TQ3Point3D) { -xs, +ys, 0 };
+#endif
 
 #if OSXPPC
 	gPauseQuad->vertexUVs[1].u = gPauseQuad->vertexUVs[2].u = 200.0f / POTCeil32(200);
@@ -139,7 +237,9 @@ int curState = kPauseChoice_Resume;
 			/*******************/
 
 
+#if !GAME_TV
 	TQ3Point2D prevMousePos = GetMousePosition();
+#endif
 
 	bool ignoreThumbstick = true;
 
@@ -151,7 +251,13 @@ int curState = kPauseChoice_Resume;
 		SDL_Delay(10);
 
 
-		if (GetNewKeyState(kKey_Pause) || GetNewKeyState(kKey_UI_Cancel))						// see if ESC out
+#if GAME_TV
+		const bool canResume = gSDLGamepad != NULL;
+#else
+		const bool canResume = true;
+#endif
+
+		if (canResume && (GetNewKeyState(kKey_Pause) || GetNewKeyState(kKey_UI_Cancel)))		// see if ESC out
 		{
 			curState = kPauseChoice_Resume;
 			break;
@@ -159,11 +265,18 @@ int curState = kPauseChoice_Resume;
 
 		if (gPauseQuad->diffuseColor.a >= 0.9f)
 		{
+#if GAME_TV
+			const int lastChoice = kPauseChoice_Bail;
+			const bool mouseMoved = false;
+#else
+			const int lastChoice = kPauseChoice_Quit;
 			TQ3Point2D newMousePos = GetMousePosition();
 			bool mouseMoved = prevMousePos.x != newMousePos.x || prevMousePos.y != newMousePos.y;
+#endif
 
 			int newState = curState;
 
+#if !GAME_TV
 			if (mouseMoved)
 			{
 				TQ3Point3D mouse = {newMousePos.x, newMousePos.y, 0};
@@ -179,6 +292,7 @@ int curState = kPauseChoice_Resume;
 
 				prevMousePos = newMousePos;
 			}
+#endif
 
 			if (!mouseMoved || newState == kPauseChoice_Null)
 			{
@@ -216,8 +330,8 @@ int curState = kPauseChoice_Resume;
 						newState += delta;
 						if (newState < 0)
 							newState = 0;
-						else if (newState > kPauseChoice_Quit)
-							newState = kPauseChoice_Quit;
+						else if (newState > lastChoice)
+							newState = lastChoice;
 					}
 				}
 			}
@@ -233,6 +347,7 @@ int curState = kPauseChoice_Resume;
 
 			// Confirm selection
 			if (newState != kPauseChoice_Null		// ensure mouse is within frame to proceed
+				&& (canResume || newState != kPauseChoice_Resume)
 				&& (FlushMouseButtonPress() || GetNewKeyState(kKey_UI_Confirm) || GetNewKeyState(kKey_UI_PadConfirm)))
 			{
 				break;
@@ -253,6 +368,17 @@ int curState = kPauseChoice_Resume;
 	Render_DeleteTextures(NUM_PAUSE_TEXTURES, textures);
 	Q3TriMeshData_Dispose(gPauseQuad);
 	gPauseQuad = nil;
+
+#if GAME_TV
+	Q3TriMeshData_Dispose(gNoControllerMesh);
+	gNoControllerMesh = nil;
+
+	if (gSaveReminderMesh)
+	{
+		Q3TriMeshData_Dispose(gSaveReminderMesh);
+		gSaveReminderMesh = nil;
+	}
+#endif
 
 			/* HANDLE RESULT */
 

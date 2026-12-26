@@ -19,6 +19,7 @@ Read `PORTING_PLAN.md` before starting, work one phase at a time, and tick off t
 - macOS, later builds: step 3 only. Don't rerun plain `build.py`; it wipes `build`.
 - SDL_GPU renderer: configure a second folder with `cmake --fresh -G Xcode -S . -B build-gpu -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DRENDERER_SDLGPU=ON`, then `cmake --build build-gpu --config RelWithDebInfo`. Without the option, the build uses OpenGL.
 - tvOS: `cmake --fresh -G Xcode -S . -B build-tvos -DCMAKE_SYSTEM_NAME=tvOS -DTVOS_DEVELOPMENT_TEAM=<team ID> -DTVOS_BUNDLE_IDENTIFIER=<bundle ID>`, then `cmake --build build-tvos --config RelWithDebInfo`. Needs `extern/SDL3-tvOS` from `python3 build.py --dependencies`.
+- Apple TV interface on the Mac, for testing: configure a third folder, `build-gpu-tv`, like `build-gpu` but with `-DTV_INTERFACE=ON` added. It defines `GAME_TV=1`, which the tvOS build always has. It keeps its saves apart from the regular Mac version's.
 - After adding a source file, rerun the `cmake --fresh` step; the automatic reconfigure fails on `SDL3.framework`.
 - Clone with `--recurse-submodules`; `extern/Pomme` is a submodule.
 

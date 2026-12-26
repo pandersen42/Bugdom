@@ -60,6 +60,7 @@ extern "C"
 #include "mousesmoothing.h"
 #include "frustumculling.h"
 #include "structformats.h"
+#include "tv.h"
 
 extern	Boolean						gAreaCompleted;
 extern	Boolean						gBatExists;

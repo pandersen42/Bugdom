@@ -214,7 +214,9 @@ OSErr	iErr;
 
 			/* CHECK PREFERENCES FOLDER */
 			
+#if !GAME_TV		// prefs aren't in a folder on TV
 	InitPrefsFolder(false);
+#endif
 }
 
 

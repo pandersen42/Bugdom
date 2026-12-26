@@ -992,6 +992,13 @@ static void ConvertPixels(
 	}
 }
 
+static bool IsTexture(RendererTextureName textureName)
+{
+	return textureName > 0
+		&& (int) textureName <= gTextureSlots.count
+		&& ((const GPUTextureSlot*) gTextureSlots.items)[textureName - 1].texture;
+}
+
 static GPUTextureSlot* GetTextureSlot(RendererTextureName textureName)
 {
 	GAME_ASSERT(textureName > 0 && (int) textureName <= gTextureSlots.count);
@@ -1210,7 +1217,8 @@ static void InitCommand(DrawCommand* command, const MeshQueueEntry* entry, Blend
 	command->viewport		= gViewport;
 	command->numIndices		= 3 * mesh->numTriangles;
 
-	if (IsMeshTextured(mesh))
+	// Shards may outlive the texture of the object that they came from. Like OpenGL, draw those in plain white.
+	if (IsMeshTextured(mesh) && IsTexture(mesh->glTextureName))
 	{
 		const GPUTextureSlot* slot = GetTextureSlot(mesh->glTextureName);
 		command->texture = slot->texture;

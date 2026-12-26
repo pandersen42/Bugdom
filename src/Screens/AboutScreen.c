@@ -52,7 +52,13 @@ void DoAboutScreens(void)
 
 	MakeFadeEvent(true);
 
-	for (int i = 0; i < 3; i++)
+#if GAME_TV
+	const int numSlides = 2;			// skip mouse & keyboard controls
+#else
+	const int numSlides = 3;
+#endif
+
+	for (int i = 0; i < numSlides; i++)
 	{
 #if NOJOYSTICK
 		// Skip gamepad slide

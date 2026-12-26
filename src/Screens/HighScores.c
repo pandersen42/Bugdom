@@ -11,6 +11,10 @@
 
 #include "game.h"
 
+#if GAME_TV
+#include "savedefaults.h"
+#endif
+
 
 /****************************/
 /*    PROTOTYPES            */
@@ -197,6 +201,10 @@ QD3DSetupInputType		viewDef;
 
 static void LoadHighScores(void)
 {
+#if GAME_TV
+	if (!SaveDefaults_Read("HighScores", gHighScores, sizeof(HighScoreType) * NUM_SCORES))
+		ClearHighScores();
+#else
 OSErr				iErr;
 short				refNum;
 FSSpec				file;
@@ -223,6 +231,7 @@ long				count;
 		}
 		FSClose(refNum);			
 	}	
+#endif
 }
 
 
@@ -230,6 +239,9 @@ long				count;
 
 static void SaveHighScores(void)
 {
+#if GAME_TV
+	SaveDefaults_Write("HighScores", gHighScores, sizeof(HighScoreType) * NUM_SCORES);
+#else
 FSSpec				file;
 OSErr				iErr;
 short				refNum;
@@ -260,7 +272,7 @@ err:
 	count = sizeof(HighScoreType) * NUM_SCORES;
 	FSWrite(refNum, &count, (Ptr)&gHighScores[0]);
 	FSClose(refNum);			
-
+#endif
 }
 
 

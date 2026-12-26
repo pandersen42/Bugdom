@@ -12,6 +12,10 @@
 
 #include "game.h"
 
+#if GAME_TV
+#include "savedefaults.h"
+#endif
+
 
 /****************************/
 /*    PROTOTYPES            */
@@ -464,6 +468,24 @@ OSErr MakePrefsFSSpec(const char* filename, bool createFolder, FSSpec* spec)
 // Load in standard preferences
 //
 
+#if GAME_TV
+
+OSErr LoadPrefs(PrefsType *prefBlock)
+{
+char		buffer[PREFS_HEADER_LENGTH + sizeof(PrefsType)];
+
+	if (!SaveDefaults_Read(PREFS_FILE_NAME, buffer, sizeof(buffer)))
+		return fnfErr;
+
+	if (0 != strncmp(buffer, PREFS_HEADER_STRING, PREFS_HEADER_LENGTH))
+		return badFileFormat;
+
+	SDL_memcpy(prefBlock, buffer + PREFS_HEADER_LENGTH, sizeof(PrefsType));
+	return noErr;
+}
+
+#else
+
 OSErr LoadPrefs(PrefsType *prefBlock)
 {
 OSErr		iErr;
@@ -530,8 +552,23 @@ fileIsCorrupt:
 	return badFileFormat;
 }
 
+#endif
+
 
 /******************** SAVE PREFS **********************/
+
+#if GAME_TV
+
+void SavePrefs(PrefsType *prefs)
+{
+char		buffer[PREFS_HEADER_LENGTH + sizeof(PrefsType)];
+
+	SDL_memcpy(buffer, PREFS_HEADER_STRING, PREFS_HEADER_LENGTH);
+	SDL_memcpy(buffer + PREFS_HEADER_LENGTH, prefs, sizeof(PrefsType));
+	SaveDefaults_Write(PREFS_FILE_NAME, buffer, sizeof(buffer));
+}
+
+#else
 
 void SavePrefs(PrefsType *prefs)
 {
@@ -576,7 +613,25 @@ long				count;
 	FSClose(refNum);
 }
 
+#endif
+
 #pragma mark -
+
+#if GAME_TV
+
+/******************* GET NAME OF SAVE GAME SLOT *********************/
+
+static const char* GetSaveGameName(int slot)
+{
+	static const char* kNames[NUM_SAVE_FILES] = { "SaveA", "SaveB", "SaveC" };
+
+	GAME_ASSERT(slot >= 0);
+	GAME_ASSERT(slot < NUM_SAVE_FILES);
+
+	return kNames[slot];
+}
+
+#else
 
 /******************* GET FSSPEC FOR SAVE GAME SLOT *********************/
 
@@ -594,15 +649,19 @@ static FSSpec MakeSaveGameFSSpec(int slot)
 	return spec;
 }
 
+#endif
+
 
 /***************************** SAVE GAME ********************************/
 
 void SaveGame(int slot)
 {
 SaveGameType 	saveData;
+#if !GAME_TV
 short			fRefNum;
 FSSpec			spec;
 OSErr			err;
+#endif
 SDL_Time		timestampNanoseconds = 0;
 
 			/* GET TIMESTAMP */
@@ -622,6 +681,10 @@ SDL_Time		timestampNanoseconds = 0;
 	saveData.ballTimer		= gBallTimer;
 	saveData.numGoldClovers	= gNumGoldClovers;
 	saveData.timestamp		= timestampNanoseconds / 1e9;
+
+#if GAME_TV
+	SaveDefaults_Write(GetSaveGameName(slot), &saveData, sizeof(saveData));
+#else
 
 			/* CREATE & OPEN THE DATA FORK */
 
@@ -657,6 +720,7 @@ SDL_Time		timestampNanoseconds = 0;
 		DoAlert("Error writing save file");
 		return;
 	}
+#endif
 }
 
 
@@ -664,6 +728,10 @@ SDL_Time		timestampNanoseconds = 0;
 
 OSErr GetSaveGameData(int slot, SaveGameType* saveData)
 {
+#if GAME_TV
+	if (!SaveDefaults_Read(GetSaveGameName(slot), saveData, sizeof(*saveData)))
+		return fnfErr;
+#else
 short			fRefNum;
 OSErr			err;
 
@@ -688,6 +756,7 @@ OSErr			err;
 
 	if (count != sizeof(SaveGameType))
 		return badFileFormat;
+#endif
 
 	if (saveData->version != SAVE_GAME_VERSION)
 		return badFileFormat;
@@ -732,9 +801,13 @@ SaveGameType saveData;
 
 OSErr DeleteSavedGame(int slot)
 {
-
+#if GAME_TV
+	SaveDefaults_Delete(GetSaveGameName(slot));
+	return noErr;
+#else
 	FSSpec spec = MakeSaveGameFSSpec(slot);
 	return FSpDelete(&spec);
+#endif
 }
 
 

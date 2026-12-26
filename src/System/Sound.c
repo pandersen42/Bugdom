@@ -354,7 +354,7 @@ void PauseAllChannels(Boolean pause)
 		SndDoImmediate(gSndChannel[c], &cmd);
 	}
 
-	if (!gMuteMusicFlag)
+	if (!gMuteMusicFlag && gMusicChannel)
 	{
 		SndDoImmediate(gMusicChannel, &cmd);
 	}

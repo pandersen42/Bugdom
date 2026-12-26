@@ -119,19 +119,26 @@ Measured on an M2 at 3840x2410: every level runs at about 60 fps, and the GPU ne
   - In `packaging/tvos/Assets.xcassets`, made from the original icon and the title screen.
 - [x] Put SDL’s window in a scene
   - tvOS 27 stops apps built with its SDK that don’t use UIKit scenes, and SDL 3.2.8 doesn’t. `src/System/SceneTVOS.m` handles it.
-- [ ] Launch it on the Apple TV and check the title screen
-  - The app is installed but hasn’t been launched there yet. In the Simulator (tvOS 26.5 and 27.2), it starts and finds its data, then stops with a message because SDL_GPU doesn’t run there.
+- [x] Launch it on the Apple TV and check the title screen
+  - It runs on an Apple TV 4K. In the Simulator (tvOS 26.5 and 27.2), it starts and finds its data, then stops with a message because SDL_GPU doesn’t run there.
 
 **Done when:** the title screen appears on a real Apple TV.
 
 ### 5. Adapt it to the living room
 
-- [ ] Store the five save files in NSUserDefaults
-- [ ] Draw a menu cursor, since tvOS has no system pointer, or switch the menus to directional selection
-- [ ] Pause and stop rendering when the app goes to the background
-- [ ] Remove the Quit option, windowed mode and display settings
-- [ ] Show a “connect a controller” screen when none is found, and pause if one disconnects
-- [ ] Keep the on-screen display inside the TV safe area
+- [x] Store the five save files in NSUserDefaults
+  - `src/System/SaveDefaults.m`, under the keys `Bugdom.Prefs`, `Bugdom.HighScores`, and `Bugdom.SaveA` to `Bugdom.SaveC`.
+- [x] Draw a menu cursor, since tvOS has no system pointer, or switch the menus to directional selection
+  - Both: the thumbstick moves a drawn cursor, and the D-pad jumps to the next item. The code is in `src/System/TV.c`.
+- [x] Pause and stop rendering when the app goes to the background
+  - A level is paused when you come back.
+- [x] Remove the Quit option, windowed mode and display settings
+  - On the main menu, the Menu button goes to the Home Screen instead. Level of detail and aspect ratio are still in Settings.
+- [x] Show a “connect a controller” screen when none is found, and pause if one disconnects
+  - SDL 3.2.8 mistakes some remotes for gamepads, such as an iPhone used as a remote. The game skips any controller without a Y button.
+- [x] Keep the on-screen display inside the TV safe area
+- [ ] Check all of this on the Apple TV
+  - The menus and playing a level with a controller work on the Apple TV. Still to check there: saving, going to the Home Screen and back, disconnecting the controller, and the Menu button. Those have been tested only in the Simulator, with a simulated controller and a test helper that skips SDL_GPU’s hardware check.
 
 **Done when:** you can start, save, quit to the Home Screen and resume with only a controller.
 

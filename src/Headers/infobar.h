@@ -18,6 +18,8 @@ enum
 
 void DisposeInfobarTexture(void);
 extern	void InitInfobar(void);
+int GetInfobarTopHeight(void);
+int GetInfobarBottomHeight(void);
 extern	void InitInventoryForGame(void);
 void LoadInfobarArt(void);
 void FreeInfobarArt(void);

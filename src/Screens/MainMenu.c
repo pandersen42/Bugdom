@@ -99,6 +99,10 @@ start_again:
 	QD3D_CalcFramesPerSecond();
 
 	InitAnalogCursor();
+#if GAME_TV
+	SnapAnalogCursor(kMenuChoice_Play);
+	SetMenuButtonGoesHome(true);
+#endif
 
 	while(true)	
 	{
@@ -142,6 +146,9 @@ start_again:
 		/* WALK SPIDER TO ICON */
 		/***********************/
 
+#if GAME_TV
+	SetMenuButtonGoesHome(false);
+#endif
 	ShutdownAnalogCursor();
 	WalkSpiderToIcon();
 	
@@ -161,6 +168,9 @@ start_again:
 			/***********/
 
 getout:
+#if GAME_TV
+	SetMenuButtonGoesHome(false);
+#endif
 	ShutdownAnalogCursor();
 	gCurrentSaveSlot = -1;
 
@@ -363,6 +373,11 @@ ObjNode					*newObj;
 			[kMenuChoice_Restore]	= { 100, -40, 4 },			// restore
 			[kMenuChoice_Settings]	= {  80,  30, 4 },			// settings
 		};
+
+#if GAME_TV
+		if (i == kMenuChoice_Quit)						// use the Home Screen to quit
+			continue;
+#endif
 
 		gNewObjectDefinition.type 		= iconType[i];	
 		gNewObjectDefinition.coord		= iconCoords[i];
