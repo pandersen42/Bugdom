@@ -11,6 +11,8 @@
 
 #if GAME_TV
 
+#include "savedefaults.h"
+
 
 /****************************/
 /*    CONSTANTS             */
@@ -29,6 +31,8 @@ static bool gInBackground = false;
 static bool gPauseAfterBackground = false;
 
 static bool gMenuButtonGoesHome = false;
+
+Byte gGentleThumbsticks = false;
 
 static struct
 {
@@ -78,7 +82,15 @@ void InitTVInput(void)
 
 	SDL_AddEventWatch(WatchAppEvents, NULL);
 
+	if (!SaveDefaults_Read("GentleThumbsticks", &gGentleThumbsticks, sizeof(gGentleThumbsticks)))
+		gGentleThumbsticks = false;
+
 	InitFrameStats();
+}
+
+void SaveThumbstickSetting(void)
+{
+	SaveDefaults_Write("GentleThumbsticks", &gGentleThumbsticks, sizeof(gGentleThumbsticks));
 }
 
 /***************** DO TV MAINTENANCE *****************/

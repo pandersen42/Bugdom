@@ -61,6 +61,8 @@ static void TorchPlayer(void);
 
 #define	PLAYER_BUG_JUMPFORCE		2000.0f
 
+#define	GENTLE_MIN_TURN_SPEED		350.0f				// with gentle thumbsticks, turn at least as fast as if walking at this speed
+
 #define LIMB_NUM_RIGHT_TOE_TIP		3					// joint # of right toe tip
 
 #define	MY_KICK_ENEMY_DAMAGE		.4f
@@ -1007,7 +1009,16 @@ static void UpdatePlayer_Bug(void)
 		/* CALC Y-ROTATION BASED ON DELTA VECTOR */
 	
 	if ((!gPlayerUsingKeyControl) || (!gGamePrefs.playerRelativeKeys))
-		TurnObjectTowardTarget(gPlayerObj, &gCoord, gCoord.x+gDelta.x, gCoord.z+gDelta.z, gPlayerObj->Speed*.013f, false);
+	{
+		float	turnSpeed = gPlayerObj->Speed;
+
+#if GAME_TV
+		if (gPlayerCanMove && GetGentlePush() > 0.0f)		// don't walk sideways for long when walking slowly
+			turnSpeed = SDL_max(turnSpeed, GENTLE_MIN_TURN_SPEED);
+#endif
+
+		TurnObjectTowardTarget(gPlayerObj, &gCoord, gCoord.x+gDelta.x, gCoord.z+gDelta.z, turnSpeed*.013f, false);
+	}
 
 
 			/* UPDATE THE NODE */
@@ -1065,6 +1076,15 @@ Boolean	isOnGround,isSwimming;
 			/********************/
 			
 	GetMouseDelta(&dx, &dy);
+
+#if GAME_TV
+	float	push = GetGentlePush();
+	if (push > 0.0f)						// thrust as usual: DoPlayerMovementAndCollision limits the speed instead
+	{
+		dx /= push;
+		dy /= push;
+	}
+#endif
 	
 	mouseDX = dx * .08f;
 	mouseDY = dy * .08f;

@@ -311,6 +311,15 @@ float	dx, dy;
 			
 	GetMouseDelta(&dx, &dy);
 
+#if GAME_TV
+	float	push = GetGentlePush();
+	if (push > 0.0f)						// thrust as usual: DoPlayerMovementAndCollision limits the speed instead
+	{
+		dx /= push;
+		dy /= push;
+	}
+#endif
+
 			
 	if (gPlayerUsingKeyControl && gGamePrefs.playerRelativeKeys)
 	{

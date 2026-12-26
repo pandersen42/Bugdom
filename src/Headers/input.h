@@ -94,6 +94,9 @@ void CaptureMouse(Boolean doCapture);
 SDL_Gamepad* TryOpenGamepad(bool showMessageOnFailure);
 void OnJoystickRemoved(SDL_JoystickID which);
 TQ3Vector2D GetThumbStickVector(bool rightStick);
+#if GAME_TV
+float GetGentlePush(void);
+#endif
 
 TQ3Point2D GetMousePosition(void);
 void InitAnalogCursor(void);

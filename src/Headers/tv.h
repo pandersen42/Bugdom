@@ -32,4 +32,7 @@ void DoConnectControllerScreen(void);
 void SnapAnalogCursor(int32_t pickID);
 void SubmitAnalogCursor(void);
 
+extern Byte gGentleThumbsticks;				// if set, small movements of the thumbsticks have less effect
+void SaveThumbstickSetting(void);
+
 #endif

@@ -29,6 +29,8 @@
 
 #define	KEY_THRUST				3500.0f
 
+#define	GENTLE_MIN_SPEED_FRAC	.15f				// slowest walk with gentle thumbsticks
+
 static const TQ3Vector2D	gZeroAccel = {0,0};
 
 /*********************/
@@ -69,6 +71,14 @@ static const TQ3Point2D origin = {0,0};
 int					numPasses,pass;
 Boolean				killed = false;
 
+
+#if GAME_TV
+	float	push = noControl ? 0.0f : GetGentlePush();
+	float	oldSpeed = FastVectorLength2D(gDelta.x, gDelta.z);					// friction was already applied
+
+	if (!(gPlayerObj->StatusBits & (STATUS_BIT_ONGROUND|STATUS_BIT_UNDERWATER)))
+		oldSpeed = SDL_max(oldSpeed, gPlayerObj->Speed);						// coast in the air
+#endif
 
 				/* CALC MAX SPEED */
 				
@@ -186,6 +196,29 @@ Boolean				killed = false;
 				gPlayerObj->Speed = maxSpeed;
 			}
 		}
+
+#if GAME_TV
+				/* WITH GENTLE THUMBSTICKS, A LIGHT PUSH LIMITS THE SPEED TOO */
+				//
+				// If we're already going faster, just stop thrusting, and let friction and slopes do the rest.
+				//
+
+		if (push > 0.0f)
+		{
+			float	limit = maxSpeed * SDL_max(push, GENTLE_MIN_SPEED_FRAC);
+
+			limit = SDL_max(limit, oldSpeed);
+
+			if (gPlayerObj->Speed > limit)
+			{
+				float	scale = limit/gPlayerObj->Speed;
+
+				gDelta.x *= scale;
+				gDelta.z *= scale;
+				gPlayerObj->Speed = limit;
+			}
+		}
+#endif
 	}
 
 

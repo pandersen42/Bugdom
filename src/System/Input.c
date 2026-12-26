@@ -216,6 +216,47 @@ TQ3Vector2D GetThumbStickVector(bool rightStick)
 	}
 }
 
+/***************** GET GAME THUMB STICK VECTOR *****************/
+//
+// Same as GetThumbStickVector, but for controlling the game, not the menus:
+// with gentle thumbsticks, small movements have less effect. A full push doesn't change.
+//
+
+static TQ3Vector2D GetGameThumbStickVector(bool rightStick)
+{
+	TQ3Vector2D v = GetThumbStickVector(rightStick);
+
+#if GAME_TV
+	if (gGentleThumbsticks)
+	{
+		float scale = sqrtf(sqrtf(v.x*v.x + v.y*v.y));		// raises the magnitude to the power 1.5
+		v.x *= scale;
+		v.y *= scale;
+	}
+#endif
+
+	return v;
+}
+
+#if GAME_TV
+/***************** GET GENTLE PUSH *****************/
+//
+// If the player is walking or rolling with a light push on a gentle thumbstick, returns how far it's pushed,
+// between 0 and 1. Otherwise, returns 0: there's no need to limit the speed.
+//
+
+float GetGentlePush(void)
+{
+	if (!gGentleThumbsticks || gPlayerUsingKeyControl)
+		return 0;
+
+	TQ3Vector2D v = GetGameThumbStickVector(false);
+	float push = sqrtf(v.x*v.x + v.y*v.y);
+
+	return push < .999f ? push : 0;
+}
+#endif
+
 /********************** UPDATE INPUT ******************************/
 
 void UpdateInput(void)
@@ -268,7 +309,7 @@ void UpdateInput(void)
 
 	if (gSDLGamepad)
 	{
-		TQ3Vector2D rsVec = GetThumbStickVector(true);
+		TQ3Vector2D rsVec = GetGameThumbStickVector(true);
 		gCameraControlDelta.x -= rsVec.x * 3.0f;
 		gCameraControlDelta.y += rsVec.y * 3.0f;
 	}
@@ -494,7 +535,7 @@ void GetMouseDelta(float *dx, float *dy)
 
 	if (gSDLGamepad)
 	{
-		TQ3Vector2D lsVec = GetThumbStickVector(false);
+		TQ3Vector2D lsVec = GetGameThumbStickVector(false);
 		if (lsVec.x != 0 || lsVec.y != 0)
 		{
 			*dx = gFramesPerSecondFrac * 1600.0f * lsVec.x;

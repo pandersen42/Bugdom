@@ -100,6 +100,16 @@ static const SettingEntry gSettingsMenu[] =
 		.choices = {"Normal", "Invert Y axis", "Invert X axis", "Invert X & Y"},
 	},
 
+#if GAME_TV
+	{
+		.kind = kCycler,
+		.ptr = &gGentleThumbsticks,
+		.label = "Thumbstick sensitivity",
+		.callback = SaveThumbstickSetting,
+		.nChoices = 2,
+		.choices = {"Normal", "Gentle"},
+	},
+#endif
 
 	{
 		.kind = kCycler,
@@ -271,7 +281,7 @@ static const char* GenerateMSAASubtitle(void)
 static void MakeSettingEntryObjects(int settingID, bool firstTime)
 {
 	static const float XSPREAD = 120;
-	static const float LH = GAME_TV ? 25 : 28;		// there's one more line on TV
+	static const float LH = GAME_TV ? 21 : 28;		// there are more lines on TV
 
 	const float x = 0;
 	const float y = 60 - LH * settingID;
@@ -333,7 +343,7 @@ static void MakeSettingEntryObjects(int settingID, bool firstTime)
 		// Create caption text
 		if (entry->kind != kButton)
 		{
-			tmd.coord.x = -XSPREAD;
+			tmd.coord.x = -XSPREAD - (GAME_TV ? 6 : 0);	// make room for "Thumbstick sensitivity"
 			tmd.align = TEXTMESH_ALIGN_LEFT;
 			TextMesh_Create(&tmd, entry->label);
 		}

@@ -147,6 +147,10 @@ Measured on an M2 at 3840x2410: every level runs at about 60 fps, and the GPU ne
 - [ ] Play all levels from start to finish on the Apple TV
 - [ ] Check frame rate in the busiest levels at 1080p and 4K
   - Settings has a “Frame rate” display. The game also records every level’s frame rate, including its slowest second and where that happened (`src/System/FrameStats.c`). `tools/framestats.py` prints the records.
+- [x] Add a “Thumbstick sensitivity” setting, Normal or Gentle
+  - A deliberate gameplay change, in the Apple TV interface only. Normal is the default, and plays exactly as before.
+  - With Gentle, how far the thumbstick is pushed sets the top speed: a light push walks at 105 units a second instead of building up to 700. The camera, the ball, and the rides are calmer too, and a full push is as fast as before. The curve is in `GetGameThumbStickVector` (`src/System/Input.c`), and the speed limit is in `DoPlayerMovementAndCollision` (`src/Player/Player_Control.c`).
+  - Measured on a Mac with a simulated controller. Still to try with a real one.
 - [ ] Publish the source changes and offer the renderer upstream
   - Release: the source on GitHub, and the app on my own Apple TV. No App Store or TestFlight.
   - `README.md` and `BUILD.md` cover the Apple TV version. Still to do: merge the phases into `master`, and ask before opening a pull request to jorio/Bugdom.

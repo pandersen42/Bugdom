@@ -26,6 +26,8 @@ This fork, at https://github.com/pandersen42/Bugdom, adds a version of the game 
 | Buddy attack | Y | Triangle |
 | Pause | Menu | Options |
 
+If Rollie is hard to control, set **Thumbstick sensitivity** to **Gentle** in Settings: a light push then makes him walk instead of run.
+
 [PORTING_PLAN.md](PORTING_PLAN.md) describes how the port was made and what’s left to test.
 
 ## About this port
