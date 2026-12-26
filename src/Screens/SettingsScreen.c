@@ -136,6 +136,15 @@ static const SettingEntry gSettingsMenu[] =
 		.nChoices = 2,
 		.choices = {"Fit to screen", "Pillarboxed 4:3"},
 	},
+
+	{
+		.kind = kCycler,
+		.ptr = &gShowFrameRate,
+		.label = "Frame rate",
+		.callback = SaveFrameRateSetting,
+		.nChoices = 2,
+		.choices = {"Hidden", "Visible"},
+	},
 #else
 	{
 		.kind = kButton,
@@ -262,7 +271,7 @@ static const char* GenerateMSAASubtitle(void)
 static void MakeSettingEntryObjects(int settingID, bool firstTime)
 {
 	static const float XSPREAD = 120;
-	static const float LH = 28;
+	static const float LH = GAME_TV ? 25 : 28;		// there's one more line on TV
 
 	const float x = 0;
 	const float y = 60 - LH * settingID;

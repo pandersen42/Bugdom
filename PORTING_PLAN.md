@@ -146,7 +146,10 @@ Measured on an M2 at 3840x2410: every level runs at about 60 fps, and the GPU ne
 
 - [ ] Play all levels from start to finish on the Apple TV
 - [ ] Check frame rate in the busiest levels at 1080p and 4K
+  - Settings has a “Frame rate” display. The game also records every level’s frame rate, including its slowest second and where that happened (`src/System/FrameStats.c`). `tools/framestats.py` prints the records.
 - [ ] Publish the source changes and offer the renderer upstream
+  - Release: the source on GitHub, and the app on my own Apple TV. No App Store or TestFlight.
+  - `README.md` and `BUILD.md` cover the Apple TV version. Still to do: merge the phases into `master`, and ask before opening a pull request to jorio/Bugdom.
 
 **Done when:** a full playthrough finishes without a crash or lost save.
 

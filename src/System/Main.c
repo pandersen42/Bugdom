@@ -354,6 +354,10 @@ float fps;
 
 	ResetInputState();
 
+#if GAME_TV
+	BeginFrameStats();
+#endif
+
 		/******************/
 		/* MAIN GAME LOOP */
 		/******************/
@@ -390,6 +394,10 @@ float fps;
 		DoSDLMaintenance();
 		gDisableHiccupTimer = false;
 
+#if GAME_TV
+		UpdateFrameStats();
+#endif
+
 			/* SEE IF PAUSE GAME */
 
 		bool wantPause = GetNewKeyState(kKey_Pause) || IsCmdQPressed();		// see if pause/abort
@@ -400,7 +408,13 @@ float fps;
 		if (wantPause)
 		{
 			CaptureMouse(false);
+#if GAME_TV
+			SaveFrameStats();
+#endif
 			DoPaused();
+#if GAME_TV
+			SkipFrameStats();
+#endif
 			CaptureMouse(true);
 		}
 
@@ -430,13 +444,20 @@ float fps;
 			{
 				killDelay = KILL_DELAY;			// reset kill timer for next death
 				DoDeathReset();
+#if GAME_TV
+				SkipFrameStats();
+#endif
 				if (gGameOverFlag)				// see if that's all folks
 					break;
 			}
 			ResetInputState();
 		}	
 	}
-	
+
+#if GAME_TV
+	EndFrameStats();
+#endif
+
 	CaptureMouse(false);
 }
 

@@ -33,6 +33,29 @@ If you want to build the game **manually** instead, the rest of this document de
     ```
 1. The game gets built in `build/RelWithDebInfo/Bugdom.app`. Enjoy!
 
+## How to build the game for Apple TV
+
+You need a Mac with Xcode and its tvOS platform, CMake 3.21+, an Apple TV running tvOS 17 or later that’s paired with Xcode, and an Apple developer account that’s signed in to Xcode. With a free account, the game stops opening after 7 days and has to be installed again.
+
+1. Clone the repo **recursively**:
+    ```
+    git clone --recurse-submodules https://github.com/pandersen42/Bugdom
+    cd Bugdom
+    ```
+1. Download SDL, including its tvOS framework:
+    ```
+    python3 build.py --dependencies
+    ```
+1. Prep the Xcode project, with your own team ID and a bundle ID of your choice:
+    ```
+    cmake -G Xcode -S . -B build-tvos -DCMAKE_SYSTEM_NAME=tvOS -DTVOS_DEVELOPMENT_TEAM=<team ID> -DTVOS_BUNDLE_IDENTIFIER=<bundle ID>
+    ```
+1. Open `build-tvos/Bugdom.xcodeproj` in Xcode, choose the Bugdom scheme and your Apple TV, and run it.
+
+The game doesn’t work in the tvOS Simulator, because SDL_GPU doesn’t support it.
+
+To see the frame rate, turn on **Frame rate** in the game’s settings. The game also records the frame rate of the last 32 levels played; `tools/framestats.py` explains how to read those records.
+
 ## How to build the game manually on Windows
 
 1. Install the prerequisites:

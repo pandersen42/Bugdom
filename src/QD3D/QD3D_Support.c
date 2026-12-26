@@ -643,6 +643,13 @@ void QD3D_DrawDebugTextMesh(void)
 	m.value[3][0] = 2;
 	m.value[3][1] = 72;
 	m.value[3][2] = 0;
+#if GAME_TV
+	if (gDebugMode == DEBUG_MODE_OFF)				// it's the frame rate: put it in the bottom right corner
+	{
+		m.value[3][0] = GAME_VIEW_WIDTH - TV_MARGIN - 240;
+		m.value[3][1] = GAME_VIEW_HEIGHT - TV_MARGIN - 8;
+	}
+#endif
 	Render_SubmitMesh(gDebugTextMesh, &m, &kDefaultRenderMods_DebugUI, &kQ3Point3D_Zero);
 }
 

@@ -77,6 +77,8 @@ void InitTVInput(void)
 	SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 
 	SDL_AddEventWatch(WatchAppEvents, NULL);
+
+	InitFrameStats();
 }
 
 /***************** DO TV MAINTENANCE *****************/
@@ -111,6 +113,8 @@ void DoTVMaintenance(void)
 	if (pauseSound)
 		PauseAllChannels(true);
 
+	SaveFrameStats();
+
 	while (gInBackground && !SDL_HasEvent(SDL_EVENT_QUIT))
 	{
 		SDL_PumpEvents();
@@ -122,6 +126,7 @@ void DoTVMaintenance(void)
 
 	gPauseAfterBackground = true;
 
+	SkipFrameStats();
 	ResetInputState();
 }
 

@@ -129,6 +129,7 @@ void DoSDLMaintenance(void)
 
 #if GAME_TV
 	DoTVMaintenance();
+	UpdateFrameRateDisplay();
 #endif
 
 	// Ensure the clipping pane gets resized properly after switching in or out of fullscreen mode

@@ -7,6 +7,27 @@ This version, at https://github.com/jorio/bugdom, is approved by Pangea Software
 
 ![Bugdom Screenshot](docs/screenshot.webp)
 
+## Apple TV version
+
+This fork, at https://github.com/pandersen42/Bugdom, adds a version of the game for Apple TV 4K. It’s an unofficial, non-commercial project based on Iliyas Jorio’s port, and it’s available only as source code: to play it, [build it](BUILD.md#how-to-build-the-game-for-apple-tv) with Xcode and install it on your own Apple TV.
+
+- It needs a game controller with a thumbstick and A, B, X, and Y buttons. The Siri Remote doesn’t have enough buttons.
+- It draws with Metal, through SDL_GPU. The same renderer can be used on a Mac with the CMake option `-DRENDERER_SDLGPU=ON`.
+- Preferences, high scores, and saved games stay on the Apple TV. As in the original game, you can save when you finish a level.
+
+| Action | Xbox | PlayStation |
+| --- | --- | --- |
+| Walk, roll, or steer | Left thumbstick or D-pad | Left thumbstick or D-pad |
+| Turn the camera | Right thumbstick | Right thumbstick |
+| Zoom the camera in or out | LB or RB | L1 or R1 |
+| Jump | A | Cross |
+| Roll into a ball, or unroll | B | Circle |
+| Kick | X | Square |
+| Buddy attack | Y | Triangle |
+| Pause | Menu | Options |
+
+[PORTING_PLAN.md](PORTING_PLAN.md) describes how the port was made and what’s left to test.
+
 ## About this port
 
 Bugdom is a 1999 Macintosh game by Pangea Software. You play as Rollie McFly, a pill bug on a quest to save ladybugs from King Thorax’s iron grip on the Bugdom.

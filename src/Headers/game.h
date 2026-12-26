@@ -61,6 +61,7 @@ extern "C"
 #include "frustumculling.h"
 #include "structformats.h"
 #include "tv.h"
+#include "framestats.h"
 
 extern	Boolean						gAreaCompleted;
 extern	Boolean						gBatExists;
